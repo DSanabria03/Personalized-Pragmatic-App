@@ -1,111 +1,105 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { API, api } from '../api';
-import { artFor } from '../data/storyArt';
-import SpokenText from './SpokenText';
-import { useSpeech } from '../utils/speech';
+import { buildClosedDoor, floatBubbles } from '../utils/exerciseRig';
+import { shownText, useNarration } from '../utils/narration';
 import { playChime } from '../utils/sounds';
 import '../styles/SceneExercise.css';
 
-// Exercise screen in the new design (Figma: "Exercise 1 · Hidden requests", Giovanni), for "observer" stories:
-// Pip is the storyteller, the child watches a scene with two characters (e.g. Elena and Tommaso) and chooses
-// which picture shows what happens next. Same backend and LLM as StoryPlay.jsx:
+// Exercise screen of "observer" stories (Figma 749:1454 "Exercise 1 · Hidden requests"), built like the team's
+// animated prototype (exercise.html), with the team's later changes to the order of the voices.
+// The child watches a scene (Elena can't open the door with her boxes, Tommaso is drawing) and chooses which
+// picture shows what happens next.
 //
-//   1. Pip (AI, middle bar) tells what is happening       -> /narrate      (LLM, spoken by Pip's voice)
-//   2. Elena says her sentence (top, blue)                  -> from the story file
-//   3. The child opens a picture and presses "Check"        -> /check (instant) + /answer (LLM) at the same time
-//   4. In the chosen picture Tommaso says his line, Elena reacts, then Pip reacts (AI)
-//   5. 1st try that doesn't fit: pause for the grown-up. Right answer (or 3rd try): Pip explains the secret message
-//
-// Animations: the SVGs (src/assets/stories/<story>/) are animated with CSS (SceneExercise.css). Every movement
-// follows the voice: while someone speaks, the screen gets "talk-<character>" and that character's talking
-// animation runs until the audio has ended. Settings "reduceMotion" (or the system setting) stops all movement.
+// The screen works in TURNS. Only one voice at a time, never two together: while a turn is running everything is
+// locked (the pictures don't grow or react, Hint, "Listen again" and the pink button do nothing).
+//   1. The story (top): the narrator sets the scene (LLM, POST /setup), then Elena says her sentence (story file).
+//      While Elena speaks the thought bubbles pop up and Tommaso fades back. "Listen again" plays it again.
+//   2. The question bar: Tommaso (the face; his mouth moves only while his voice is playing) describes what is
+//      happening (LLM, POST /describe). Turns 1 and 2 run one after the other when the screen opens.
+//   3. Then the pictures can be chosen. Mouse over a picture: it grows. Click: it is chosen and plays its scene,
+//      and at its top the narrator says "Tommaso ... says:" (LLM, POST /intro) and Tommaso's line.
+//   4. Hint: Tommaso gives a new clue in the question bar (LLM, POST /hint).
+//   5. "Review the answer" (Figma 854:33): the question bar keeps only Tommaso, bigger, who says why it fits or not
+//      (POST /review, the answer is saved). A picture that doesn't fit is locked (visible, but it doesn't grow) and the
+//      question bar goes back to its first text, without reading it again. The right one gets his congratulation
+//      (LLM); then the same button goes to the end of the story (POST /finish -> onFinished).
+// The LLM texts are asked in advance, one after the other (setup, the question bar, the 3 pictures), while the story
+// is being told, so each voice can start as soon as its turn comes.
+// Every text appears word by word while it is read aloud (utils/narration.js). The characters are animated with
+// GSAP (utils/exerciseRig.js, drawings in data/closedDoorArt.js); Settings "Reduce motion" keeps them still.
 //
 // Usage in App.jsx:
-//   <SceneExercise storyId="the_closed_door" language="en" voice therapistPause pipName="Milo" pipIdle="/..png"
-//     onExit={() => ...} onFinished={(result) => ...} />
+//   <SceneExercise storyId="the_closed_door" language="en" voice reduceMotion settings={settings}
+//     onNavigate={...} onExit={() => ...} onFinished={(result) => ...} />
 
 const UI = {
   en: {
     exercise: (n, total) => `Exercise ${n} of ${total}`,
-    exit: 'My Pip',
-    about: 'About',
-    settings: 'Settings',
-    help: 'Help',
-    listen: 'Listen',
-    hint: 'Hint',
+    exit: 'My Pip', about: 'About', settings: 'Settings', help: 'Help', home: 'Home',
+    listen: 'Listen again', hint: 'Hint',
     loading: 'Loading the story…',
-    check: 'Check my answer',
-    pick: 'Open a picture, then check your answer',
     review: 'Review the answer, before going to the next episode',
-    results: 'See how you did ⭐',
-    secret: 'The secret message',
-    talkTitle: "Let's talk about it together",
-    talkText: (name) => `What do you think ${name} really needs? Talk about it with your grown-up, then try again.`,
-    grownUp: 'For the grown-up',
-    ask: (name, quote) => `Ask: why did ${name} say “${quote}”? What does ${name} need?`,
-    clue: 'Clue',
-    show: 'Show the hidden meaning',
-    hide: 'Hide',
-    again: 'Try again',
-    tried: 'Tried',
-    open: 'Open this picture',
-    whatHappens: 'What happens:',
-    error: 'Something went wrong:',
-    backend: 'Is the backend running on',
-    back: 'Back',
+    firstClick: 'First click on the picture you choose, then review your answer!',
+    heroLabel: 'Elena holds a stack of boxes in front of a door while Tommaso writes on a sheet of paper',
+    cards: [
+      'Picture 1: Elena keeps the boxes balanced, Tommaso holds his pencil',
+      'Picture 2: Elena at the door, Tommaso keeps writing',
+      'Picture 3: Tommaso opens the door for Elena',
+    ],
+    error: 'Something went wrong:', backend: 'Is the backend running on', back: 'Back',
   },
   it: {
     exercise: (n, total) => `Esercizio ${n} di ${total}`,
-    exit: 'Il mio Pip',
-    about: 'Chi siamo',
-    settings: 'Impostazioni',
-    help: 'Aiuto',
-    listen: 'Ascolta',
-    hint: 'Indizio',
+    exit: 'Il mio Pip', about: 'Chi siamo', settings: 'Impostazioni', help: 'Aiuto', home: 'Home',
+    listen: 'Ascolta di nuovo', hint: 'Indizio',
     loading: 'Caricamento della storia…',
-    check: 'Controlla la risposta',
-    pick: "Apri un'immagine, poi controlla la risposta",
     review: "Rivedi la risposta prima di passare all'episodio successivo",
-    results: 'Guarda come è andata ⭐',
-    secret: 'Il messaggio segreto',
-    talkTitle: 'Parliamone insieme',
-    talkText: (name) => `Secondo te di cosa ha bisogno davvero ${name}? Parlane con un adulto, poi riprova.`,
-    grownUp: "Per l'adulto",
-    ask: (name, quote) => `Chiedi: perché ${name} ha detto “${quote}”? Di cosa ha bisogno ${name}?`,
-    clue: 'Indizio',
-    show: 'Mostra il significato nascosto',
-    hide: 'Nascondi',
-    again: 'Riprova',
-    tried: 'Provata',
-    open: 'Apri questa immagine',
-    whatHappens: 'Cosa succede:',
-    error: 'Qualcosa è andato storto:',
-    backend: 'Il backend è avviato su',
-    back: 'Indietro',
+    firstClick: "Prima clicca sull'immagine che scegli, poi rivedi la tua risposta!",
+    heroLabel: 'Elena tiene una pila di scatole davanti a una porta mentre Tommaso scrive su un foglio',
+    cards: [
+      'Immagine 1: Elena tiene in equilibrio le scatole, Tommaso tiene la matita',
+      'Immagine 2: Elena alla porta, Tommaso continua a scrivere',
+      'Immagine 3: Tommaso apre la porta a Elena',
+    ],
+    error: 'Qualcosa è andato storto:', backend: 'Il backend è avviato su', back: 'Indietro',
   },
 };
 
+// The scenes that have animated drawings (utils/exerciseRig.js). Other scenes show empty pictures.
+const ART = { the_closed_door: ['boxes_at_the_door'] };
+// Each picture's drawing: the part of the 651 x 637 card that is shown, and the floor line.
+const CARD_VIEW = [
+  { viewBox: '0 0 651 637', floor: 'M-145 565.5H837' },
+  { viewBox: '-323 0 651 637', floor: 'M-453 567.5H541' },
+  { viewBox: '-323 0 651 637', floor: 'M-625 567.5H375' },
+];
+const MOUTH = ['/resources/exercise/tommaso-mouth-0.png', '/resources/exercise/tommaso-mouth-1.png',
+  '/resources/exercise/tommaso-mouth-2.png'];
+const MOUTH_SEQ = [1, 2, 0, 2]; // frames from Figma "Slide 4:3 - 4", looped while Tommaso talks
+const FRAME = { width: 1512, height: 2044, maxScale: 1.25 };
+const READ_MS_PER_WORD = 330; // a sentence of the review stays this long per word (+1.5 s) before going back
+
 const post = (path, body) => api(path, { method: 'POST', body });
+const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
+const now = () => Date.now();
+const msSince = (start) => Date.now() - start;
+const quoted = (text) => `"${text}"`;
 
-// A character's voice from the story file ("characters": {"Elena": {"voice": "female"}}): 'female' or 'male'.
-const voiceOf = (story, name) => story?.characters?.[name]?.voice || 'male';
-
-// The SVG markup comes from our own files in src/assets (not from users), so it is safe to insert.
-// The same object every time: React then never writes the SVG again, so running animations don't restart
-// when the screen updates (e.g. every word that lights up while Pip reads).
-function Art({ svg, className, label }) {
-  const html = useMemo(() => ({ __html: svg }), [svg]);
-  return <div className={`cdx-svg ${className || ''}`} role="img" aria-label={label} dangerouslySetInnerHTML={html} />;
+// A text written word by word (narration slot), with the blinking cursor while it is being written.
+function Typed({ slot, as: Tag = 'span', className = '', children }) {
+  const typing = slot && slot.typing;
+  return (
+    <Tag className={`${className} ${typing ? 'ex-typing' : ''}`.trim()}>
+      {slot ? shownText(slot) : children}
+    </Tag>
+  );
 }
 
 export default function SceneExercise({
   storyId = 'the_closed_door',
   language = 'en',
-  pipName = 'Pip',
-  pipIdle = null,
   childName = null,
   voice = true,
-  therapistPause = true,
   reduceMotion = false,
   settings = {},
   onNavigate,
@@ -116,436 +110,496 @@ export default function SceneExercise({
 }) {
   const lang = language === 'it' ? 'it' : 'en';
   const t = UI[lang];
+  const narration = useNarration({ language: lang, voice, slow: settings.voiceSpeed === 'slow' });
+  const { slots, talking, play, clear, put } = narration;
+
   const [story, setStory] = useState(null);
   const [sceneIndex, setSceneIndex] = useState(0);
-  // phase: loading -> intro -> choosing -> checking -> acting -> (talk) -> feedback -> finishing -> done
-  const [phase, setPhase] = useState('loading');
-  const [pipLine, setPipLine] = useState('');
-  const [thinking, setThinking] = useState(false);
-  const [quoteShown, setQuoteShown] = useState(false);
-  const [open, setOpen] = useState(null); // the picture the child opened (big); null = all the same size
-  const [preview, setPreview] = useState(null); // the picture under the mouse / keyboard: it grows and plays its scene
-  const [chosen, setChosen] = useState(null); // the picture being checked
-  const [cardLine, setCardLine] = useState(null); // { who: 'actor' | 'speaker', name, text } bubble in the picture
-  const [emotion, setEmotion] = useState(null); // the speaker's reaction in the chosen picture
-  const [attempt, setAttempt] = useState(1);
-  const [tried, setTried] = useState([]);
-  const [revealed, setRevealed] = useState(null); // { id, meaning }
-  const [grownUp, setGrownUp] = useState(null);
-  const [showMeaning, setShowMeaning] = useState(false);
-  const [solved, setSolved] = useState([]);
-  const [finishData, setFinishData] = useState(null);
   const [error, setError] = useState('');
+  const [scale, setScale] = useState(1);
+  const [busy, setBusyState] = useState(true); // a turn is running: everything is locked
+  const [big, setBigState] = useState(0); // the picture that is big (under the mouse)
+  const [selected, setSelectedState] = useState(null); // the chosen picture (border + its scene plays)
+  const [disabled, setDisabled] = useState([]); // pictures that didn't fit: locked
+  const [heroSpeaker, setHeroSpeaker] = useState(null); // 'elena' while she speaks
+  const [invite, setInvite] = useState(true); // "Listen again" pulses until it is pressed
+  const [reviewMode, setReviewMode] = useState(false);
+  const [reviewOn, setReviewOn] = useState(false);
+  const [solved, setSolved] = useState(false); // the right picture was found: the button goes on
+  const [mouth, setMouth] = useState(0);
 
-  const run = useRef(0);
-  const runIdRef = useRef(null);
-  const resultsRef = useRef({});
-  const hoverTimer = useRef(null);
-  const hoverSpeaking = useRef(false);
-  const highlight = settings.highlightWords !== false;
-
-  // Reading aloud (utils/speech.js): `speaking` says who talks, so the right character moves;
-  // `spoken` is the word being read now ("Highlight words" in Settings).
-  const { speak, stop, speaking, spoken } = useSpeech({
-    language: lang, voice, slow: settings.voiceSpeed === 'slow',
+  const stageRef = useRef(null);
+  const heroRef = useRef(null);
+  const cardRefs = useRef([]);
+  const rig = useRef(null);
+  const runId = useRef(null);
+  const alive = useRef(true);
+  // what the async steps read (always the current value)
+  const st = useRef({
+    busy: true, turn: false, solved: false, selected: null, disabled: [], chosen: -1, attempt: 1,
+    cache: {}, hints: [], results: {},
   });
 
-  const stopAll = useCallback(() => {
-    run.current += 1;
-    clearTimeout(hoverTimer.current);
-    stop();
-  }, [stop]);
+  const scene = story ? story.scenes[sceneIndex] : null;
+  const options = scene ? scene.options : [];
+  const hasArt = Boolean(scene && (ART[storyId] || []).includes(scene.id));
+  const still = reduceMotion || (typeof window !== 'undefined' && window.matchMedia
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const canChoose = !busy && !solved; // the pictures react (grow, can be chosen)
 
-  const playScene = useCallback(
-    async (loadedStory, index, myRun) => {
-      const scene = loadedStory.scenes[index];
-      setSceneIndex(index);
-      setAttempt(1);
-      setTried([]);
-      setRevealed(null);
-      setOpen(null); // all pictures start the same size; the one the child opens grows
-      setChosen(null);
-      setCardLine(null);
-      setEmotion(null);
-      setGrownUp(null);
-      setShowMeaning(false);
-      setQuoteShown(false);
-      setPhase('intro');
-      setPipLine('');
-      setThinking(true);
-      try {
-        const data = await post(`/api/stories/${storyId}/narrate`, {
-          scene_id: scene.id, language: lang, pip_name: pipName, child_name: childName,
-        });
-        if (run.current !== myRun) return;
-        setThinking(false);
-        setPipLine(data.narration);
-        await speak(data.narration, 'pip');
-        if (run.current !== myRun) return;
-        setQuoteShown(true);
-        await speak(scene.quote, 'speaker', voiceOf(loadedStory, scene.speaker)); // Elena's exact sentence from the story file
-        if (run.current === myRun) setPhase('choosing');
-      } catch (e) {
-        if (run.current === myRun) setError(String(e));
-      }
-    },
-    [storyId, lang, pipName, childName, speak],
-  );
+  // ---------- the frame scaled to the width ----------
+  useLayoutEffect(() => {
+    const el = stageRef.current;
+    if (!el) return undefined;
+    const fit = () => setScale(Math.min((el.clientWidth || window.innerWidth) / FRAME.width, FRAME.maxScale));
+    fit();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', fit);
+      return () => window.removeEventListener('resize', fit);
+    }
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [story]);
 
+  // ---------- Tommaso's mouth, only while his voice is playing ----------
   useEffect(() => {
-    stopAll();
-    const myRun = run.current;
-    setPhase('loading');
+    if (!talking.avatar) return undefined;
+    let i = 0;
+    const timer = setInterval(() => {
+      i = (i + 1) % MOUTH_SEQ.length;
+      setMouth(MOUTH_SEQ[i]);
+    }, 120);
+    return () => clearInterval(timer);
+  }, [talking.avatar]);
+
+  // ---------- the characters ----------
+  useEffect(() => {
+    if (!hasArt || !heroRef.current) return undefined;
+    const heroChars = heroRef.current.querySelector('.chars');
+    const cardChars = cardRefs.current.map((c) => c && c.querySelector('.chars'));
+    if (!heroChars || cardChars.some((c) => !c)) return undefined;
+    const built = buildClosedDoor({ heroChars, cardChars });
+    rig.current = built;
+    let stopBubbles = () => {};
+    if (!still) {
+      built.hero.start();
+      stopBubbles = floatBubbles(heroRef.current.querySelectorAll('.bubble'));
+    }
+    return () => {
+      stopBubbles();
+      built.destroy();
+      rig.current = null;
+      heroChars.replaceChildren();
+      cardChars.forEach((c) => c.replaceChildren());
+    };
+  }, [hasArt, still]);
+
+  const setSelected = (value) => {
+    st.current.selected = value;
+    setSelectedState(value);
+  };
+
+  // ---------- turns: one at a time ----------
+  const setBusy = useCallback((value) => {
+    st.current.busy = value;
+    if (alive.current) setBusyState(value);
+  }, []);
+
+  // Runs one turn if no other is running. Everything stays locked until it ends.
+  const runTurn = useCallback(async (turn) => {
+    if (st.current.turn) return false;
+    st.current.turn = true;
+    setBusy(true);
+    try {
+      await turn();
+    } finally {
+      st.current.turn = false;
+      if (alive.current) setBusy(false);
+    }
+    return true;
+  }, [setBusy]);
+
+  // ---------- the LLM texts, asked once and in advance ----------
+  // Each text is asked only once (the same promise for everyone who needs it); on error, the fallback.
+  const ask = useCallback((key, path, body, pick, fallback) => {
+    const { cache } = st.current;
+    if (!cache[key]) cache[key] = post(`/api/stories/${storyId}/${path}`, body).then(pick).catch(() => fallback);
+    return cache[key];
+  }, [storyId]);
+
+  const texts = useCallback((theScene) => {
+    const base = { scene_id: theScene.id, language: lang };
+    return {
+      setup: () => ask('setup', 'setup', base, (d) => d.setup, theScene.situation),
+      describe: () => ask('describe', 'describe', base, (d) => d.description, theScene.situation),
+      intro: (option) => ask(`intro-${option.id}`, 'intro', { ...base, option_id: option.id }, (d) => d, null),
+    };
+  }, [ask, lang]);
+
+  // One after the other, in the order they are needed (Ollama answers one request at a time).
+  const askInAdvance = useCallback((theScene) => {
+    const get = texts(theScene);
+    theScene.options.reduce((chain, option) => chain.then(() => get.intro(option)),
+      get.setup().then(get.describe));
+  }, [texts]);
+
+  // ---------- turn 1: the story at the top ----------
+  const tellStory = useCallback((theStory, theScene) => play('story', async (run) => {
+    setHeroSpeaker(null);
+    clear('quote');
+    run.wait('setup');
+    const text = await texts(theScene).setup();
+    if (run.aborted) return;
+    if (!(await run.say('setup', text, 'pip'))) return;
+    // Elena speaks: bubbles appear above her, Tommaso fades back
+    setHeroSpeaker('elena');
+    const female = theStory.characters?.[theScene.speaker]?.voice !== 'male';
+    await run.say('quote', quoted(theScene.quote), female ? 'female' : 'male');
+    setTimeout(() => { if (alive.current) setHeroSpeaker(null); }, 700);
+  }), [clear, play, texts]);
+
+  // ---------- turn 2: the question bar, what is happening ----------
+  const describeScene = useCallback((theScene) => play('avatar', async (run) => {
+    run.wait('describe');
+    const text = await texts(theScene).describe();
+    if (run.aborted) return;
+    await run.say('describe', text, 'male');
+  }), [play, texts]);
+
+  // ---------- loading ----------
+  useEffect(() => {
+    alive.current = true;
+    let cancelled = false;
+    let timer = null;
     fetch(`${API}/api/stories/${storyId}?language=${lang}`)
       .then((r) => {
         if (!r.ok) throw new Error(`Story '${storyId}' could not be loaded (${r.status})`);
         return r.json();
       })
       .then(async (data) => {
-        if (run.current !== myRun) return;
+        if (cancelled) return;
         setStory(data);
-        resultsRef.current = {};
-        runIdRef.current = null;
+        const first = data.scenes[0];
+        askInAdvance(first);
         try {
           const started = await post(`/api/stories/${storyId}/start`, { language: lang });
-          runIdRef.current = started.run_id;
+          runId.current = started.run_id;
         } catch {
           /* not logged in: play without saving */
         }
-        if (run.current === myRun) playScene(data, 0, myRun);
+        if (cancelled) return;
+        timer = setTimeout(() => runTurn(async () => {
+          await tellStory(data, first);
+          if (alive.current) await describeScene(first);
+        }), 600); // as in the prototype
       })
-      .catch((e) => run.current === myRun && setError(String(e)));
-    return stopAll;
-  }, [storyId, lang, playScene, stopAll]);
+      .catch((e) => !cancelled && setError(String(e)));
+    return () => {
+      cancelled = true;
+      alive.current = false;
+      clearTimeout(timer);
+    };
+  }, [storyId, lang, askInAdvance, describeScene, runTurn, tellStory]);
 
-  const scene = story ? story.scenes[sceneIndex] : null;
-  const art = scene ? artFor(storyId, scene.id) : null;
-  const busy = speaking !== null || thinking;
+  // ---------- the pictures ----------
+  const clearCardTexts = () => {
+    clear(...options.flatMap((_, i) => [`intro-${i}`, `line-${i}`]));
+    st.current.chosen = -1;
+  };
 
-  const check = async () => {
-    if (phase !== 'choosing' || !open || tried.includes(open)) return;
-    setPreview(null);
-    const myRun = run.current;
-    const optionId = open;
-    setPhase('checking');
-    setChosen(optionId);
-    setTried((list) => [...list, optionId]);
-    setCardLine(null);
-    setEmotion(null);
-    try {
-      const body = {
-        scene_id: scene.id, child_answer: optionId, attempt, language: lang,
-        pip_name: pipName, child_name: childName, run_id: runIdRef.current,
-      };
-      // /check answers at once (story file), /answer waits for Pip's AI sentence: the characters play meanwhile.
-      const pipReply = post(`/api/stories/${storyId}/answer`, body);
-      pipReply.catch(() => {});
-      const c = await post(`/api/stories/${storyId}/check`, body);
-      if (run.current !== myRun) return;
-      const result = resultsRef.current[scene.id] || { scene_id: scene.id, attempts: 0, solved: false };
-      result.attempts = attempt;
-      if (c.is_correct) result.solved = true;
-      resultsRef.current[scene.id] = result;
-      setPhase('acting');
-
-      // 1) Tommaso does what the child chose and says his line (in the picture)
-      if (c.actor && c.actor.says) {
-        setCardLine({ who: 'actor', name: c.actor.name, text: c.actor.says });
-        await speak(c.actor.says, 'actor', voiceOf(story, c.actor.name));
-        if (run.current !== myRun) return;
-      }
-      // 2) Elena reacts
-      setEmotion(c.reaction.emotion);
-      setCardLine({ who: 'speaker', name: c.reaction.speaker, text: c.reaction.says });
-      await speak(c.reaction.says, 'speaker', voiceOf(story, c.reaction.speaker));
-      if (run.current !== myRun) return;
-
-      // 3) Pip reacts (AI). The thinking dots stay until it arrives.
-      setThinking(true);
-      const r = await pipReply;
-      if (run.current !== myRun) return;
-      setThinking(false);
-      if (r.scene_done) {
-        setRevealed({ id: r.correct_answer, meaning: r.hidden_meaning });
-        setOpen(r.correct_answer);
-        if (r.is_correct) setSolved((list) => [...list, scene.id]);
-        if (settings.soundEffects) playChime();
-      }
-      setPipLine(r.speech);
-      await speak(r.speech, 'pip');
-      if (run.current !== myRun) return;
-
-      if (r.scene_done) {
-        setPhase('feedback');
-      } else if (r.outcome === 'retry' && therapistPause) {
-        setGrownUp(r.for_grown_up || null);
-        setPhase('talk');
-      } else {
-        setAttempt((a) => a + 1);
-        setOpen(null);
-        setChosen(null);
-        setCardLine(null);
-        setEmotion(null);
-        setPhase('choosing');
-      }
-    } catch (e) {
-      if (run.current === myRun) setError(String(e));
+  // One picture big at a time; another picture under the mouse stops the chosen one's scene.
+  const setBig = (i) => {
+    const s = st.current;
+    if (s.busy || s.solved || s.disabled.includes(i)) return;
+    if (s.selected !== null && s.selected !== i) {
+      if (rig.current) rig.current.cards[s.selected].stop();
+      setSelected(null);
     }
+    setBigState(i);
   };
 
-  // Hovering a picture: after a short moment Pip reads its sentence ("What happens: ...") aloud.
-  // Moving away stops the reading. Only while the child is choosing, never during the story's own lines.
-  const startPreview = (option) => {
-    setPreview(option.id);
-    clearTimeout(hoverTimer.current);
-    hoverTimer.current = setTimeout(() => {
-      hoverSpeaking.current = true;
-      speak(`${t.whatHappens} ${option.preview}`, 'pip').then(() => { hoverSpeaking.current = false; });
-    }, 350);
-  };
-  const endPreview = () => {
-    setPreview(null);
-    clearTimeout(hoverTimer.current);
-    if (hoverSpeaking.current) stop();
-  };
-
-  const tryAgain = () => {
-    setAttempt((a) => a + 1);
-    setOpen(null); // the pictures are the same size again
-    setChosen(null);
-    setCardLine(null);
-    setEmotion(null);
-    setShowMeaning(false);
-    setPhase('choosing');
-  };
-
-  const askHint = async () => {
-    if (busy || !scene) return;
-    const myRun = run.current;
-    try {
-      const data = await post(`/api/stories/${storyId}/hint`, { scene_id: scene.id, language: lang });
-      if (run.current !== myRun) return;
-      setPipLine(data.hint);
-      await speak(data.hint, 'pip');
-    } catch {
-      /* no hint: nothing happens */
+  // Click: the picture is chosen, plays its scene, and the narrator and Tommaso speak at its top.
+  const pickCard = (i) => {
+    const s = st.current;
+    if (s.busy || s.solved || s.disabled.includes(i)) return;
+    setBig(i);
+    if (s.selected !== i) {
+      setSelected(i);
+      if (rig.current && !still) rig.current.cards[i].start();
     }
+    if (s.chosen === i) return; // its sentences are already there
+    clearCardTexts();
+    s.chosen = i;
+    const option = options[i];
+    runTurn(() => play('card', async (run) => {
+      run.wait(`intro-${i}`);
+      const data = await texts(scene).intro(option);
+      if (run.aborted || !data) {
+        clear(`intro-${i}`);
+        return;
+      }
+      if (!(await run.say(`intro-${i}`, data.intro, 'pip'))) return;
+      await run.say(`line-${i}`, quoted(data.says), 'male');
+    }));
+  };
+
+  const disableCard = (i) => {
+    const s = st.current;
+    if (s.selected === i) {
+      if (rig.current) rig.current.cards[i].stop();
+      setSelected(null);
+    }
+    s.disabled = [...s.disabled, i];
+    setDisabled(s.disabled);
+    const next = options.findIndex((_, j) => !s.disabled.includes(j));
+    if (next >= 0) setBigState(next);
+  };
+
+  // ---------- turn: Hint, an indirect clue in the question bar ----------
+  const giveHint = () => {
+    const s = st.current;
+    if (s.busy || s.solved) return;
+    runTurn(() => play('avatar', async (run) => {
+      run.wait('describe');
+      const text = await post(`/api/stories/${storyId}/hint`, { scene_id: scene.id, language: lang, previous: s.hints })
+        .then((d) => d.hint).catch(() => '');
+      if (run.aborted) return;
+      if (!text) { // no hint: the question bar shows what it showed before
+        put('describe', await texts(scene).describe());
+        return;
+      }
+      if (await run.say('describe', text, 'male')) s.hints = [...s.hints, text];
+    }));
   };
 
   const listenAgain = () => {
-    if (busy || !scene) return;
-    setQuoteShown(true);
-    speak(scene.quote, 'speaker', voiceOf(story, scene.speaker));
+    if (st.current.busy) return;
+    setInvite(false);
+    runTurn(() => tellStory(story, scene));
   };
 
-  const next = async () => {
-    const myRun = run.current;
-    if (sceneIndex + 1 < story.scenes.length) {
-      playScene(story, sceneIndex + 1, myRun);
+  // ---------- turn: Review the answer ----------
+  const review = () => {
+    const s = st.current;
+    if (s.busy) return;
+    if (s.solved) {
+      finish();
       return;
     }
-    setPhase('finishing');
-    setThinking(true);
+    const i = s.selected;
+    if (i === null) { // nothing chosen yet
+      runTurn(() => play('avatar', (run) => run.say('describe', t.firstClick, 'male')));
+      return;
+    }
+    const option = options[i];
+    runTurn(async () => {
+      clear('review');
+      setReviewMode(true); // the question bar keeps only Tommaso, who slides left and grows (CSS, 0.9 s)
+      await wait(950);
+      if (!alive.current) return;
+      setReviewOn(true);
+      const attempt = s.attempt;
+      const started = now();
+      let result = null;
+      await play('avatar', async (run) => {
+        run.wait('review');
+        result = await post(`/api/stories/${storyId}/review`, {
+          scene_id: scene.id, child_answer: option.id, attempt, language: lang,
+          child_name: childName, run_id: runId.current,
+        }).catch(() => null);
+        if (!result) return;
+        s.attempt += 1;
+        const r = s.results[scene.id] || { scene_id: scene.id, attempts: 0, solved: false };
+        r.attempts = attempt;
+        if (result.is_correct) r.solved = true;
+        s.results[scene.id] = r;
+        await run.say('review', result.speech, 'male');
+      });
+      if (!alive.current) return;
+      if (result && result.is_correct) { // stays in the congratulation layout; the pictures stay locked
+        if (settings.soundEffects) playChime();
+        s.solved = true;
+        setSolved(true);
+        return;
+      }
+      // leave the sentence on screen long enough to be read, then go back
+      const words = result ? result.speech.split(/\s+/).length : 0;
+      await wait(Math.max(1200, words * READ_MS_PER_WORD + 1500 - msSince(started)));
+      if (!alive.current) return;
+      setReviewOn(false);
+      setReviewMode(false); // back to the question bar, with its first text (not read again)
+      put('describe', await texts(scene).describe());
+      clearCardTexts();
+      if (result) disableCard(i); // that picture can't be chosen again
+      await wait(900);
+      if (alive.current) clear('review');
+    });
+  };
+
+  // The end: next scene, or the results of the story (StoryEnd)
+  const finish = async () => {
+    const s = st.current;
+    if (sceneIndex + 1 < story.scenes.length) {
+      const nextScene = story.scenes[sceneIndex + 1];
+      Object.assign(s, { chosen: -1, attempt: 1, cache: {}, hints: [], disabled: [], solved: false });
+      setSelected(null);
+      setDisabled([]);
+      setBigState(0);
+      setSolved(false);
+      setReviewMode(false);
+      setReviewOn(false);
+      clear('review', 'describe', ...options.flatMap((_, i) => [`intro-${i}`, `line-${i}`]));
+      setSceneIndex(sceneIndex + 1);
+      askInAdvance(nextScene);
+      runTurn(async () => {
+        await tellStory(story, nextScene);
+        if (alive.current) await describeScene(nextScene);
+      });
+      return;
+    }
+    s.turn = true;
+    setBusy(true);
+    const results = Object.values(s.results);
     const data = await post(`/api/stories/${storyId}/finish`, {
-      language: lang, pip_name: pipName, child_name: childName, solved_scene_ids: solved,
-      run_id: runIdRef.current, results: Object.values(resultsRef.current),
+      language: lang, pip_name: 'Pip', child_name: childName, run_id: runId.current, results,
+      solved_scene_ids: results.filter((r) => r.solved).map((r) => r.scene_id),
     }).catch(() => ({ speech: '', summary: null }));
-    if (run.current !== myRun) return;
-    setFinishData(data);
-    setThinking(false);
-    setPipLine(data.speech);
-    await speak(data.speech, 'pip');
-    if (run.current === myRun) setPhase('done');
+    if (!alive.current) return;
+    narration.stopAll();
+    if (onFinished) onFinished(data);
+    else if (onExit) onExit();
+  };
+
+  const leave = (action) => {
+    narration.stopAll();
+    if (action && onNavigate) onNavigate(action);
+    else if (onExit) onExit();
   };
 
   if (error) {
     return (
-      <main className="cdx">
+      <main className="ex ex-error">
         <p>{t.error} {error}</p>
         <p>{t.backend} {API}?</p>
-        <button type="button" className="cdx-pill" onClick={onExit}>{t.back}</button>
+        <button type="button" onClick={() => leave()}>{t.back}</button>
       </main>
     );
   }
 
-  // Classes that drive the animations (see SceneExercise.css)
-  const sp = art ? art.speakerClass : 'speaker';
-  const ac = art ? art.actorClass : 'actor';
-  const talkClass = speaking === 'speaker' ? `talk-${sp}` : speaking === 'actor' ? `talk-${ac}` : '';
-  const stillClass = reduceMotion ? 'cdx-still' : '';
+  const abs = (name) => `ex-abs ${name}`;
 
   return (
-    <main className={`cdx ${stillClass}`}>
-      {/* Top bar */}
-      <header className="cdx-header">
-        <button type="button" className="cdx-logo" aria-label="Home"
-          onClick={() => { stopAll(); if (onNavigate) onNavigate('go_home'); else if (onExit) onExit(); }}>
-          <img src="/resources/home/logo.png" alt="" />
-        </button>
-        <nav className="cdx-nav">
-          <span>{t.about}</span>
-          <button type="button" onClick={() => { stopAll(); if (onNavigate) onNavigate('go_settings'); }}>{t.settings}</button>
-          <span>{t.help}</span>
-        </nav>
-        <div className="cdx-progress" aria-label={t.exercise(exerciseNumber, exerciseTotal)}>
-          <span>{t.exercise(exerciseNumber, exerciseTotal)}</span>
-          <div className="cdx-steps">
-            {Array.from({ length: exerciseTotal }, (_, i) => (
-              <i key={i} className={i < exerciseNumber - 1 ? 'is-done' : i === exerciseNumber - 1 ? 'is-now' : ''} />
-            ))}
+    <main className={`ex ${busy ? 'is-busy' : ''}`}>
+      <div className="ex-stage" ref={stageRef} style={{ height: FRAME.height * scale }}>
+        <div className={`ex-page ${reviewMode ? 'review' : ''}`} style={{ transform: `scale(${scale})` }}>
+          <div className={abs('ex-hero-bg')} />
+          <button type="button" className={abs('ex-logo')} aria-label={t.home} onClick={() => leave('go_home')}>
+            <img src="/resources/home/logo.png" alt="" />
+          </button>
+          <span className={abs('ex-nav')} style={{ left: 111 }}>{t.about}</span>
+          <button type="button" className={abs('ex-nav')} style={{ left: 208 }} onClick={() => leave('go_settings')}>
+            {t.settings}
+          </button>
+          <span className={abs('ex-nav')} style={{ left: 302 }}>{t.help}</span>
+          <button type="button" className={abs('ex-nav')} style={{ left: 1355 }} onClick={() => leave()}>{t.exit}</button>
+          <div className={abs('ex-progress')}>
+            <p>{t.exercise(exerciseNumber, exerciseTotal)}</p>
+            <div className="ex-steps">
+              {Array.from({ length: exerciseTotal }, (_, i) => <i key={i} className={i < exerciseNumber ? 'on' : ''} />)}
+            </div>
           </div>
-        </div>
-        <button type="button" className="cdx-link" onClick={() => { stopAll(); if (onExit) onExit(); }}>{t.exit}</button>
-      </header>
 
-      {/* 1. The scene: what happens + Elena's sentence + the animated characters */}
-      <section className="cdx-stage">
-        <div className="cdx-story">
-          <p className="cdx-situation">{scene ? scene.situation : t.loading}</p>
+          {/* 1. The story */}
+          <div className={abs('ex-story')} />
+          <div className={abs('ex-storytext')} aria-live="polite">
+            <Typed slot={slots.setup} as="p" className="ex-setup">{scene ? '' : t.loading}</Typed>
+            <Typed slot={slots.quote} as="p" className="ex-quote" />
+          </div>
           {scene && (
-            <p className={`cdx-quote ${quoteShown ? 'is-shown' : ''} ${speaking === 'speaker' && !cardLine ? 'is-speaking' : ''}`}>
-              “<SpokenText text={scene.quote} spoken={spoken} highlight={highlight} />”
-            </p>
-          )}
-          {scene && (
-            <button type="button" className="cdx-listen" onClick={listenAgain} disabled={busy}>
-              <span aria-hidden="true">🔊</span> {t.listen}
+            <button type="button" className={`${abs('ex-listen')} ${invite && !busy ? 'invite' : ''}`}
+              onClick={listenAgain} disabled={busy}>
+              <svg width="19" height="19" viewBox="0 0 19 19" fill="none" aria-hidden="true">
+                <path d="M8.7 4L4.8 7.1H2.4V11.9H4.8L8.7 15V4Z" strokeWidth="1.7" strokeLinejoin="round" stroke="#E8E6FE" />
+                <path d="M11.9 6.3C13.5 7.9 13.5 11.1 11.9 12.7M14.3 4C17.4 7.1 17.4 11.9 14.3 15" strokeWidth="1.7"
+                  strokeLinecap="round" stroke="#E8E6FE" />
+              </svg>
+              {t.listen}
             </button>
           )}
-        </div>
-        {art && (
-          <Art
-            svg={art.scene}
-            label={scene.situation}
-            className={`cdx-scene ${['loading', 'intro'].includes(phase) ? 'cdx-arriving' : ''} ${!cardLine ? talkClass : ''} ${speaking === 'speaker' && !cardLine ? `mute-${ac}` : ''}`}
-          />
-        )}
-      </section>
 
-      {/* 2. The question + Pip (the AI) + Hint */}
-      <section className="cdx-bar">
-        <h2 className="cdx-question">{scene ? scene.question : ''}</h2>
-        <div className="cdx-divider" />
-        <div className={`cdx-pip ${speaking === 'pip' ? 'is-speaking' : ''}`}>
-          <img src={pipIdle || '/resources/icon.png'} alt={pipName} className="cdx-pip-face" />
-          <p className="cdx-pip-text" aria-live="polite">
-            {thinking ? <span className="cdx-dots" aria-label={`${pipName} is thinking`}><i /><i /><i /></span>
-              : <SpokenText text={pipLine} spoken={spoken} highlight={highlight} />}
+          <svg ref={heroRef} className={`${abs('ex-hero-art')} ${heroSpeaker === 'elena' ? 'elena-speaks' : ''}`}
+            viewBox="0 0 1512 960" role="img" aria-label={t.heroLabel}>
+            <path d="M171 903.5H1323" stroke="#000" />
+            <g className="chars" />
+            <g className="bubble"><circle className="pop p3" cx="824" cy="426" r="21.5" strokeWidth="15" stroke="#79E7FF" fill="none" /></g>
+            <g className="bubble"><circle className="pop p2" cx="878.5" cy="443.5" r="11.5" fill="#79E7FF" /></g>
+            <g className="bubble"><circle className="pop p1" cx="848" cy="501" r="5" fill="#79E7FF" /></g>
+          </svg>
+
+          {/* 2. The question + Tommaso's face + Hint */}
+          <div className={abs('ex-panel')} />
+          <p className={abs('ex-question')}>{scene ? scene.question : ''}</p>
+          <div className={abs('ex-divider')} />
+          <div className={`${abs('ex-avatar')} ${talking.avatar ? 'talking' : ''}`} aria-hidden="true">
+            {MOUTH.map((src, i) => <img key={src} src={src} alt="" className={i === (talking.avatar ? mouth : 0) ? 'on' : ''} />)}
+          </div>
+          <div className={abs('ex-describe')} aria-live="polite">
+            <Typed slot={slots.describe} as="p" className="ex-setup" />
+          </div>
+          <button type="button" className={abs('ex-hint')} onClick={giveHint} disabled={!scene || busy || solved}>
+            {t.hint}
+          </button>
+          <p className={`${abs('ex-reviewtext')} ${reviewOn ? 'on' : ''}`} aria-live="polite">
+            &quot;<Typed slot={slots.review} />&quot;
           </p>
+
+          {/* 3. The three pictures: always visible; they react only when they can be chosen */}
+          <div className={`${abs('ex-cards')} ${canChoose ? '' : 'is-locked'}`}>
+            {options.map((option, i) => {
+              const isDisabled = disabled.includes(i);
+              const active = canChoose && !isDisabled;
+              const view = CARD_VIEW[i] || CARD_VIEW[1];
+              const cls = ['ex-card', big === i && !isDisabled ? 'big' : '', selected === i ? 'selected' : '',
+                isDisabled ? 'disabled' : ''].filter(Boolean).join(' ');
+              return (
+                <div key={option.id} ref={(el) => { cardRefs.current[i] = el; }} className={cls}
+                  tabIndex={active ? 0 : -1} role="button" aria-pressed={selected === i}
+                  aria-disabled={!active || undefined} aria-label={t.cards[i] || option.text}
+                  onMouseEnter={() => setBig(i)}
+                  onFocus={() => setBig(i)}
+                  onClick={() => pickCard(i)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      pickCard(i);
+                    }
+                  }}
+                >
+                  <div className="ex-scene">
+                    <svg viewBox={view.viewBox}>
+                      <path d={view.floor} stroke="#000" />
+                      <g className="chars" />
+                    </svg>
+                  </div>
+                  <div className="ex-cardbar" aria-live="polite">
+                    <Typed slot={slots[`intro-${i}`]} as="p" className="ex-intro" />
+                    <Typed slot={slots[`line-${i}`]} as="p" className="ex-line" />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* 4. The pink button */}
+          <button type="button" className={abs('ex-next')} onClick={review} disabled={busy || !scene}>
+            {t.review}
+            <svg width="71" height="18" viewBox="0 0 71 18" fill="none" aria-hidden="true">
+              <path d="M69 9H1M61 17L69 9L61 1" strokeWidth="2" strokeLinecap="round" stroke="white" />
+            </svg>
+          </button>
         </div>
-        <button type="button" className="cdx-hint" onClick={askHint}
-          disabled={busy || !['choosing', 'talk'].includes(phase)}>{t.hint}</button>
-      </section>
-
-      {/* Pause for the grown-up after the first picture that doesn't fit */}
-      {phase === 'talk' && scene && (
-        <section className="cdx-talk">
-          <strong>💬 {t.talkTitle}</strong>
-          <p>{t.talkText(scene.speaker)}</p>
-          <details>
-            <summary>{t.grownUp}</summary>
-            <p>{t.ask(scene.speaker, scene.quote)}</p>
-            {grownUp && grownUp.hint && <p><strong>{t.clue}:</strong> {grownUp.hint}</p>}
-            {grownUp && grownUp.hidden_meaning && (
-              <p>
-                <button type="button" className="cdx-link" onClick={() => setShowMeaning((v) => !v)}>
-                  {showMeaning ? t.hide : t.show}
-                </button>
-                {showMeaning && <span> {grownUp.hidden_meaning}</span>}
-              </p>
-            )}
-          </details>
-          <button type="button" className="cdx-pill" onClick={tryAgain}>{t.again}</button>
-        </section>
-      )}
-
-      {/* 3. The three pictures. The open one is big, so the whole picture is visible. */}
-      {scene && (
-        <section className="cdx-cards">
-          {scene.options.map((option, i) => {
-            const isOpen = open === option.id;
-            const isChosen = chosen === option.id;
-            const isRight = revealed && revealed.id === option.id;
-            const isTried = tried.includes(option.id) && !isRight && !isChosen;
-            // Hover preview: the picture grows, plays what starts to happen and shows a short sentence.
-            // On touch screens there is no hover, so opening a picture (tap) shows the same preview.
-            const canPreview = phase === 'choosing' && !tried.includes(option.id) && option.preview;
-            const isPreview = canPreview && (preview ? preview === option.id : isOpen);
-            const isBig = preview && phase === 'choosing' ? preview === option.id : isOpen;
-            const cls = [
-              'cdx-card',
-              isBig ? 'is-open' : '',
-              isPreview ? 'is-preview' : '',
-              isChosen ? 'is-chosen' : '',
-              isRight ? 'is-right' : '',
-              isTried ? 'is-tried' : '',
-            ].join(' ');
-            return (
-              <button
-                key={option.id}
-                type="button"
-                className={cls}
-                aria-pressed={isOpen}
-                aria-label={`${i + 1}. ${t.open}`}
-                disabled={phase !== 'choosing'}
-                onClick={() => setOpen(option.id)}
-                onMouseEnter={() => canPreview && startPreview(option)}
-                onMouseLeave={endPreview}
-                onFocus={() => canPreview && startPreview(option)}
-                onBlur={endPreview}
-              >
-                {art && art.options[option.id] && (
-                  <Art
-                    svg={art.options[option.id]}
-                    label={option.text}
-                    className={`cdx-option ${isPreview ? `cdx-play cdx-play-${option.id}` : ''} ${isChosen ? talkClass : ''} ${isChosen && emotion ? `emo-${emotion}` : ''} ${isRight ? 'emo-happy' : ''}`}
-                  />
-                )}
-                <span className="cdx-arrow" aria-hidden="true">{isRight ? '✓' : '→'}</span>
-                {isTried && <span className="cdx-tried">{t.tried}</span>}
-                {isPreview && (
-                  <span className="cdx-preview" aria-live="polite">
-                    <b>{t.whatHappens}</b>{' '}
-                    <SpokenText text={`${t.whatHappens} ${option.preview}`} spoken={spoken} highlight={highlight}
-                      skip={t.whatHappens.split(' ').length} />
-                  </span>
-                )}
-                {isChosen && cardLine && (
-                  <span className={`cdx-bubble cdx-bubble-${cardLine.who} ${speaking ? 'is-speaking' : ''}`}>
-                    <b>{cardLine.name}</b> “<SpokenText text={cardLine.text} spoken={spoken} highlight={highlight} />”
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </section>
-      )}
-
-      {/* Secret message, once found */}
-      {revealed && ['feedback', 'finishing', 'done'].includes(phase) && (
-        <section className="cdx-secret">
-          <span>{t.secret}</span>
-          <p>{revealed.meaning}</p>
-        </section>
-      )}
-
-      {/* 4. The big pink button */}
-      {phase === 'choosing' && (
-        <button type="button" className="cdx-main" onClick={check} disabled={!open || tried.includes(open)}>
-          <span>{open && !tried.includes(open) ? t.check : t.pick}</span><span aria-hidden="true">⟶</span>
-        </button>
-      )}
-      {phase === 'feedback' && !busy && (
-        <button type="button" className="cdx-main" onClick={next}>
-          <span>{t.review}</span><span aria-hidden="true">⟶</span>
-        </button>
-      )}
-      {phase === 'done' && (
-        <button type="button" className="cdx-main"
-          onClick={() => { stopAll(); if (onFinished) onFinished(finishData); else if (onExit) onExit(); }}>
-          <span>{t.results}</span><span aria-hidden="true">⟶</span>
-        </button>
-      )}
+      </div>
     </main>
   );
 }

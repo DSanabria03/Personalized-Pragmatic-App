@@ -3,10 +3,21 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LanguageContext } from '../src/utils/i18n';
 
+const roots = [];
+
+// Closes every screen drawn by the test (called after each test, see setup.js): a screen left open would go on
+// with its timers and voices during the next test.
+export function unmountAll() {
+  act(() => {
+    while (roots.length) roots.pop().unmount();
+  });
+}
+
 export async function render(element, { language = 'en' } = {}) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
+  roots.push(root);
   await act(async () => {
     root.render(<LanguageContext.Provider value={language}>{element}</LanguageContext.Provider>);
   });

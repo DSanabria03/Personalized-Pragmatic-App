@@ -288,18 +288,9 @@ def check_speech(speech: str, max_sentences: int, forbidden: list[str], required
     return None
 
 
-def _ask(lang, pip_name, role, job, text, fallback, max_sentences, forbidden=(), required=(), observer=False):
-    """Ask the model what Pip says. Two tries, then the prepared sentence."""
-    # Everything the model reads (and the prepared sentence) uses the chosen Pip's name, never "Pip" + another name.
-    examples = EXAMPLES_OBSERVER if observer else EXAMPLES
-    example_question, example_answer = (with_pip_name(part, pip_name) for part in examples[job])
-    text, fallback, role = (with_pip_name(part, pip_name) for part in (text, fallback, role))
-    messages = [
-        {"role": "system", "content": system_prompt(lang, pip_name, role, observer)},
-        {"role": "user", "content": example_question},
-        {"role": "assistant", "content": json.dumps({"speech": example_answer})},
-        {"role": "user", "content": text + f"\nAnswer in {LANGUAGES[lang]}."},
-    ]
+def _chat(messages, fallback, max_sentences, forbidden=(), required=(), name=DEFAULT_PIP, extra_check=None):
+    """Send the conversation to the model and check what it wrote. Two tries, then the prepared sentence.
+    extra_check(speech) can return one more reason to reject the answer (or None)."""
     kwargs = {}
     if LLM_THINK is not None:
         kwargs["think"] = LLM_THINK.lower() == "true"
@@ -316,12 +307,29 @@ def _ask(lang, pip_name, role, job, text, fallback, max_sentences, forbidden=(),
         except Exception as error:  # Ollama off, model not downloaded, timeout, odd output...
             print(f"[llm] using fallback sentence ({type(error).__name__}: {error})")
             return fallback
-        problem = check_speech(speech, max_sentences, list(forbidden), list(required), pip_name)
+        problem = check_speech(speech, max_sentences, list(forbidden), list(required), name)
+        if problem is None and extra_check:
+            problem = extra_check(speech)
         if problem is None:
             return speech
         print(f"[llm] answer rejected ({problem}): {speech}")
     print("[llm] using fallback sentence after 2 rejected answers")
     return fallback
+
+
+def _ask(lang, pip_name, role, job, text, fallback, max_sentences, forbidden=(), required=(), observer=False):
+    """Ask the model what Pip says. Two tries, then the prepared sentence."""
+    # Everything the model reads (and the prepared sentence) uses the chosen Pip's name, never "Pip" + another name.
+    examples = EXAMPLES_OBSERVER if observer else EXAMPLES
+    example_question, example_answer = (with_pip_name(part, pip_name) for part in examples[job])
+    text, fallback, role = (with_pip_name(part, pip_name) for part in (text, fallback, role))
+    messages = [
+        {"role": "system", "content": system_prompt(lang, pip_name, role, observer)},
+        {"role": "user", "content": example_question},
+        {"role": "assistant", "content": json.dumps({"speech": example_answer})},
+        {"role": "user", "content": text + f"\nAnswer in {LANGUAGES[lang]}."},
+    ]
+    return _chat(messages, fallback, max_sentences, forbidden, required, pip_name)
 
 
 # ---------- Prepared sentences for when the LLM is not available ----------
@@ -500,3 +508,129 @@ def finish_story(lang, pip_name, role, title, discoveries, child_name=None, obse
     if child_name:
         fallback = fallback.replace("!", f", {child_name}!", 1)
     return _ask(lang, pip_name, role, "finish", _with_name(text, child_name), fallback, 3, observer=observer)
+
+
+# ---------- The exercise screen of observer stories (Figma "Exercise 1 · Hidden requests") ----------
+# Here Pip is not on the screen: a narrator tells the story, the actor (e.g. Tommaso) is the face in the question
+# bar. He describes each picture from the outside, gives hints and congratulates the child. The story file gives
+# the facts of each picture ("picture") and a prepared sentence for each job, used when the LLM is not available.
+JSON_ANSWER = 'Answer with JSON: {"speech": "what is said"}'
+NO_MARKS = "Never use quotation marks, lists or emojis."
+# words that place a picture on the screen: a hint must make the child think, not point at a picture
+PLACES = ["left", "middle", "first picture", "last picture", "third picture", "second picture", "picture 1",
+          "picture 2", "picture 3", "sinistra", "destra", "centro", "prima immagine", "ultima immagine",
+          "terza immagine", "seconda immagine"]
+VERDICT_WORDS = ["wrong", "right answer", "correct", "sbagliat", "giusta", "corrett"]
+
+
+def _narrator(lang):
+    return ("You are the narrator of a picture story for children aged 6 to 10 who practise language in therapy. "
+            f"Use simple, warm {LANGUAGES[lang]} and the present tense. {NO_MARKS}\n{JSON_ANSWER}")
+
+
+def _messages(system, text, lang):
+    return [{"role": "system", "content": system},
+            {"role": "user", "content": text + f"\nAnswer in {LANGUAGES[lang]}."}]
+
+
+def _giveaway(scene) -> list[str]:
+    """The actor doing the right thing, said directly ("Tommaso opens the door"): never before the child chose."""
+    actor = scene.get("actor", "").lower()
+    return [f"{actor} {w}" for w in _answer_words(scene)] if actor else _answer_words(scene)
+
+
+def names_the_answer(speech: str, scene) -> str | None:
+    """The actor's name and the right action in the same sentence ("So Tommaso should open the door"),
+    in any order: that tells the child the answer."""
+    actor = scene.get("actor", "").lower()
+    for sentence in re.split(r"(?<=[.!?])\s+", speech.lower()):
+        if actor and actor in sentence:
+            for words in _answer_words(scene):
+                if words.lower() in sentence:
+                    return f"names the answer: {actor!r} + {words!r}"
+    return None
+
+
+def setup_scene(lang, setting, scene, picture):
+    """Narrator, at the top of the screen: 2 sentences that set the scene, before the speaker's own sentence."""
+    text = (f"Picture: {picture or scene['situation']}\n\nWrite exactly 2 short sentences (at most 30 words in total) "
+            f"that set the scene. Mention the place: {setting}. Do not write what {scene['speaker']} says.")
+    return _chat(_messages(_narrator(lang), text, lang), scene["situation"], 2,
+                 _giveaway(scene) + [scene["quote"][:25]], required=[scene["speaker"]],
+                 extra_check=lambda s: names_the_answer(s, scene))
+
+
+def answer_phrases(scene) -> list[str]:
+    """The right action, for texts said before the child chose (e.g. the description of the whole scene)."""
+    return _answer_words(scene)
+
+
+def describe_picture(lang, scene, facts, fallback, forbidden=()):
+    """The actor's face in the question bar describes one picture, from the outside (third person)."""
+    names = " and ".join(n for n in (scene["speaker"], scene.get("actor")) if n)
+    system = ("You are a friendly storyteller describing a picture from the outside to a child aged 6 to 10 who "
+              f"practises language in therapy. Speak in the third person about {names}, calling them by name; "
+              f"never use I, me or we. Use simple {LANGUAGES[lang]} and the present tense. {NO_MARKS} "
+              f"Never say whether a picture is right or wrong.\n{JSON_ANSWER}")
+    text = (f"Picture: {facts}\n\nDescribe what happens in this picture in exactly 2 short sentences, "
+            "at most 30 words in total.")
+    first_person = re.compile(r"\b(I|me|we|us|io|noi)\b")
+    return _chat(_messages(system, text, lang), fallback, 2, VERDICT_WORDS + list(forbidden),
+                 extra_check=lambda s: "speaks in first person" if first_person.search(s) else None)
+
+
+def card_intro(lang, scene, facts, fallback):
+    """Narrator, at the top of the chosen picture: one short sentence that ends with "says:"."""
+    actor = scene.get("actor") or scene["speaker"]
+    ending = "e dice:" if lang == "it" else "and says:"
+    example = ("Leo appoggia il fumetto, guarda lo scaffale e dice:" if lang == "it"
+               else "Leo puts down his comic, looks at the shelf and says:")
+    text = (f"Picture: {facts}\n\nWrite ONE very short sentence (5 to 9 words) that says what {actor} does in the "
+            f"picture and ends with \"{ending}\". Do not write what {actor} says. "
+            f"Example from another story: {example}")
+
+    def ends_with_says(speech):
+        if not speech.endswith(f" {ending}"):   # "Tommaso taps his pencil says:" is not a sentence
+            return f"does not end with {ending!r}"
+        count = len(speech.split())
+        if count < 4:   # "Tommaso says:" alone tells nothing about the picture
+            return "too short"
+        return "too long" if count > 12 else None
+    return _chat(_messages(_narrator(lang), text, lang), fallback, 1, [], required=[actor],
+                 extra_check=ends_with_says)
+
+
+def give_hint(lang, scene, picture, fallback, previous=()):
+    """The actor's face gives a small clue that makes the child reason, without pointing at the right picture."""
+    system = ("You are a friendly helper for children aged 6 to 10 who practise language and reasoning in therapy. "
+              f"Use simple {LANGUAGES[lang]} and at most 2 short sentences (30 words). {NO_MARKS}\n{JSON_ANSWER}")
+    text = (f"Story: {picture or scene['situation']} The child must choose which of three pictures shows what happens "
+            f"next. The right picture is the one where {scene['correct_text']}\nClue: {scene['hint']}\n\n"
+            f"Give the child a small hint that makes them reason about {scene['speaker']}'s problem and what a helpful "
+            "friend would do. Do NOT say which picture is right, do not say left, middle, right, first or last, and "
+            "do not describe the right picture directly. End with a question.")
+    if previous:
+        text += " Use different words from these earlier hints: " + " / ".join(previous)
+    def clue_only(speech):
+        if not speech.endswith("?"):
+            return "does not end with a question"
+        return names_the_answer(speech, scene)
+    # the actor's name points at the picture where he helps ("Tommaso should open it for her"), and the right
+    # action itself is the answer ("A helpful friend would open the door"): neither may be in a hint
+    no_actor = [scene["actor"]] if scene.get("actor") else []
+    return _chat(_messages(system, text, lang), fallback, 2, _answer_words(scene) + PLACES + no_actor,
+                 extra_check=clue_only)
+
+
+def congratulate(lang, scene, picture, fallback, child_name=None):
+    """The actor (e.g. Tommaso) congratulates the child who chose the right picture."""
+    actor = scene.get("actor") or "a friend"
+    system = (f"You are {actor}, a friendly boy, talking to a child aged 6 to 10 who practises language in therapy. "
+              f"Use simple, warm {LANGUAGES[lang]}. {NO_MARKS}\n{JSON_ANSWER}")
+    text = (f"Story: {picture or scene['situation']} The child chose the right picture: the one where "
+            f"{scene['correct_text']} Congratulate the child for helping {scene['speaker']} out of that situation "
+            f"({scene['hidden_meaning']}). At most 2 short sentences, 28 words in total.")
+    # the actor talks to the child: his own name in the sentence means he calls the child by it ("Great job, Tommaso!")
+    own_name = re.compile(rf"\b{re.escape(actor)}\b", re.IGNORECASE)
+    return _chat(_messages(system, _with_name(text, child_name), lang), fallback, 2, [], name=actor,
+                 extra_check=lambda s: "uses its own name" if own_name.search(s) else None)

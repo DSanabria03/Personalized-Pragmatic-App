@@ -28,7 +28,7 @@ const TEXT = {
   },
 };
 
-export default function TherapistRegister({ onNavigate, onLogin }) {
+export default function TherapistRegister({ onNavigate, onRegistered }) {
   const t = useText(TEXT);
   const [registration, setRegistration] = useState({
     fullName: '', professionalRole: '', practice: '', registrationNumber: '', displayName: '', email: '', password: '', acceptedTerms: false,
@@ -61,7 +61,7 @@ export default function TherapistRegister({ onNavigate, onLogin }) {
           password: registration.password,
         },
       });
-      onLogin(data); // logged in -> next: add the first child
+      onRegistered(data); // account created -> back to the log-in
     } catch (err) {
       setError(err.status ? err.message : t.offline);
     } finally {

@@ -117,6 +117,13 @@ export default function App() {
     go(next || startScreen(s));
   };
 
+  // A new therapist account: back to the log-in, where the therapist enters the new email and password.
+  // The backend also logs the new account in (it sends a token): that login is closed again, it isn't used.
+  const afterRegister = (data) => {
+    if (data && data.token) api('/api/auth/logout', { method: 'POST', token: data.token }).catch(() => {});
+    go('login');
+  };
+
   // Break reminder: after 10 or 20 minutes on the child's pages Pip suggests a little break.
   const kidScreens = ['child-home', 'play', 'welcome', 'story', 'story-done', 'collection'];
   const onKidScreen = kidScreens.includes(screen);
@@ -180,8 +187,8 @@ export default function App() {
     <LanguageContext.Provider value={language}>
     <div className={appClass}>
       {shown === 'home' && <Home onNavigate={onNavigate} />}
-      {shown === 'login' && <TherapistLogin onNavigate={onNavigate} onLogin={(d) => login(d)} />}
-      {shown === 'register' && <TherapistRegister onNavigate={onNavigate} onLogin={(d) => login(d, 'add-child')} />}
+      {shown === 'login' && <TherapistLogin onNavigate={onNavigate} onLogin={(d) => login(d, 'dashboard')} />}
+      {shown === 'register' && <TherapistRegister onNavigate={onNavigate} onRegistered={afterRegister} />}
       {shown === 'add-child' && (
         <AddChild onNavigate={onNavigate}
           therapistName={session && [session.name, session.practice].filter(Boolean).join(' · ')}
@@ -233,10 +240,7 @@ export default function App() {
           settings={settings}
           language={settings.language}
           voice={settings.voice}
-          therapistPause={settings.grownUpPause}
           reduceMotion={settings.reduceMotion}
-          pipName="Pip"
-          pipIdle={getPip(session && session.pip)?.img}
           onNavigate={onNavigate}
           onExit={() => go(afterStory)}
           onFinished={(result) => { setLastResult(result); go('story-done'); }}

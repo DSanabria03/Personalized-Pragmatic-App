@@ -232,32 +232,37 @@ therapist's Activities page (`frontend/src/data/activities.js`). Pictures go in
 
 ### The new exercise screen: "The closed door" (animated, observer story)
 
-"Let's explore" now opens **The closed door** (`backend/data/stories/the_closed_door.json`) on the new exercise
-screen from Giovanni's Figma design (`frontend/src/components/SceneExercise.jsx`, `frontend/src/styles/SceneExercise.css`).
-`CURRENT_STORY` in `frontend/src/App.jsx` chooses the story: set it to `'the_secret_message'` for the restaurant story.
+The exercise screen (`frontend/src/components/SceneExercise.jsx`, `styles/SceneExercise.css`) is built exactly like
+the team's animated HTML prototype (`exercise.html`, Figma 749:1454): the 1512 × 2044 frame scaled to the window.
+The story is `backend/data/stories/the_closed_door.json` (`"mode": "observer"`).
 
-- **Observer story** (`"mode": "observer"`): Pip is the **storyteller** who watches with the child; the scene's
-  `"actor"` (Tommaso) does what the child chose and says the option's `"actor_says"` line, then the `"speaker"`
-  (Elena) reacts. `"answer_words"` lists phrases Pip may not say before the child has chosen. The LLM has its own
-  prompt sentence, example conversation and prepared sentences for this mode (`llm_service.py`); the restaurant
-  story is unchanged.
-- **Order**: Pip narrates (LLM) → Elena says her sentence → the child opens a picture (it grows; all three start the
-  same size) and presses **Check my answer** → Tommaso's line → Elena's reaction → Pip (LLM). Same grown-up pause,
-  hints, saving and "Great job" screen as before. **Hint** calls `POST /api/stories/{id}/hint` (clue from the story
-  file, no LLM).
-- **Artwork**: `frontend/src/assets/stories/the_closed_door/` (scene + one SVG per picture), cut from Giovanni's Figma
-  export with `frontend/tools/split_closed_door_svg.py`. Tommaso was not in pictures 2 and 3 of the export, so he is
-  added from his own SVG: drawing (picture 2) and, with the pencil put down, holding the door (picture 3).
-  `frontend/src/data/storyArt.js` links each story and scene to its SVGs.
-- **Animations** (CSS only): every moving part has a class (`cd-elena`, `cd-tommaso`, `cd-head`, `cd-boxes`,
-  `cd-pencil`, `cd-dot`). Each part has its own uneven loop with a different length, so the movement doesn't look
-  robotic. While a sentence is read aloud the screen gets `talk-elena` / `talk-tommaso`, so that character's head
-  nods exactly as long as the audio plays; while Elena talks, Tommaso turns grey and her thought circles pulse.
-  **Reduce motion** in Settings (or the computer's own setting) stops all movement.
-- **Hover preview**: when the mouse (or keyboard focus) is on a picture, it grows, plays the start of its scene
-  (`cdx-play-A/B/C`, e.g. Tommaso stands up / leans over with his drawing / walks to the door and it opens) and a
-  short sentence says what starts to happen. The sentence is the option's `"preview"` in the story file. It never
-  tells the ending: Elena's reaction only comes after "Check". On touch screens, tapping a picture shows the same.
+- **Who talks**: a narrator (top of the screen and top of the chosen picture) and **Tommaso**, whose face is in the
+  question bar (mouth frames Figma 848:5/7/9, `public/resources/exercise/`). His mouth moves only while his voice is
+  really playing. Pip is not on this screen.
+- **Turns, one voice at a time**: while a turn runs (or the LLM is still writing it) everything is locked: the
+  pictures don't grow or react, Hint, "Listen again" and the pink button do nothing. Settings / My Pip / logo still
+  work and stop the voice.
+  1. The story: the narrator sets the scene (LLM) → Elena says her sentence (thought bubbles, Tommaso fades back).
+  2. The question bar: Tommaso describes what is happening (LLM). Then the pictures unlock.
+  3. A click on a picture: it is chosen and plays its scene; at its top the narrator says "Tommaso … says:" (LLM) and
+     Tommaso's line. The question bar does not change.
+  4. **Hint**: a new clue in the question bar (LLM).
+  5. **Review the answer** (Figma 854:33): the bar keeps only Tommaso, bigger, who says why it fits or not. A picture
+     that doesn't fit is locked (visible, doesn't grow) and the bar goes back to its first text without reading it
+     again. The right one: his congratulation (LLM); then the same button goes to the "Great job" screen.
+  "Listen again" repeats turn 1 only. Every answer is saved as before.
+- **No waiting**: the LLM texts are asked in advance, one after the other (setup, question bar, the 3 pictures),
+  while the story is told, so each voice starts as soon as its turn comes.
+- **Text**: every sentence appears word by word while it is read aloud (`utils/narration.js`). With voices that don't
+  say which word they are reading (Chrome's Google voices), the text follows their usual speed (~15 letters a second).
+- **LLM** (backend, `llm_service.py`: `setup_scene`, `describe_picture`, `card_intro`, `give_hint`, `congratulate`):
+  prompts of the prototype, in English and Italian. Answers that give the answer away (Tommaso's name or the right
+  action in a hint), speak in first person, call the child "Tommaso"… are rejected; then the prepared sentence of the
+  story file is used (`picture`, `picture_fallback`, `intro_fallback`, `review_lines`, `hints`, `congratulation`).
+- **Animations**: GSAP (`utils/exerciseRig.js`, ported from the prototype: bones, two-segment arms and legs,
+  Elena's balance, Tommaso writing, the door and the walk). The drawings are the Figma layers in
+  `data/closedDoorArt.js`. **Reduce motion** in Settings (or the computer's setting) keeps them still.
+- "Pause for the grown-up" has no effect on this screen (the prototype has no such pause).
 
 ### The child's pages in the new design (Figma "Child · … · New design")
 
@@ -269,7 +274,7 @@ The old child screens (old child home, old settings, StoryPlay, StoryDone and th
 | Child home with progress, journal, badges, games at home | `components/ChildHome.jsx` | Child · Home with progress |
 | Let's play (all stories, only *The closed door* is ready) | `components/StoryPicker.jsx`, `data/stories.js` | MacBook Pro 14" - 42 |
 | Welcome: Pip says hello and thanks the child (LLM) | `components/StoryWelcome.jsx` | – |
-| The story (animated, Pip narrates, hover reads the picture aloud) | `components/SceneExercise.jsx` | MacBook Pro 14" - 38 |
+| The story (animated, Tommaso describes the pictures, review the answer) | `components/SceneExercise.jsx` | 749:1454 |
 | End of the story | `components/StoryEnd.jsx` | – |
 | My secret messages | `components/SecretCollection.jsx` | Child · Secret message collection |
 | Settings | `components/Settings.jsx` | Child · Settings |
@@ -277,16 +282,13 @@ The old child screens (old child home, old settings, StoryPlay, StoryDone and th
 - **Welcome (LLM):** `POST /api/stories/{id}/welcome` → `llm_service.welcome()`. Pip greets the child by name and thanks them
   for being there, without telling the story. Prepared sentence if Ollama is off. The story's first narration no longer
   says hello again.
-- **Story opening:** while Pip narrates, Elena walks in from the left (behind Tommaso), stops at the door and struggles with
-  the handle and the wobbling boxes; her thought circles appear when she gets there (`cdx-arriving` in SceneExercise.css).
-- **Hover:** a picture grows, plays the start of its scene and Pip reads "What happens: …" aloud; moving away stops the voice.
 - **Reading aloud** is shared in `utils/speech.js` (backend voice or browser voice, slow speed, which word is being read).
 - **Secret messages found** come with `GET /api/me/progress` (`secrets`, `secrets_total`).
 - **Settings** (saved in the browser): language, voice, voice speed, highlight words, sound effects, reduce motion, calm mode,
   break reminder, text size, easy-to-read font, high contrast, colour-blind friendly, pause for the grown-up, grown-up lock
   (hold 3 seconds). The ones that change the look are classes on the app (`styles/Kid.css`).
 - **Story pictures** on "Let's play" are cut from the Figma frame: `public/resources/play/*.png`. A new story: add it to
-  `data/stories.js` with `ready: true` and its art to `data/storyArt.js`.
+  `data/stories.js` with `ready: true` (animated drawings: `utils/exerciseRig.js`).
 
 ## 6. Data and privacy
 
@@ -365,6 +367,11 @@ After logging in, send the token as `Authorization: Bearer <token>` (in `/docs`:
 | `POST /api/stories/{story_id}/check`    | anyone    | Right or not, Pip's action and the customer's reaction (no LLM, nothing saved) |
 | `POST /api/stories/{story_id}/answer`   | anyone    | The same plus Pip's sentence (LLM); saved for logged-in children               |
 | `POST /api/stories/{story_id}/finish`   | anyone    | Pip's goodbye and the results ("Great job" screen)                             |
+| `POST /api/stories/{story_id}/hint`     | anyone    | A clue (observer stories: a new one by the LLM each time, `previous` = given)   |
+| `POST /api/stories/{story_id}/setup`    | anyone    | The narrator sets the scene (exercise screen, LLM)                             |
+| `POST /api/stories/{story_id}/describe` | anyone    | Tommaso describes the scene (question bar), or one picture with `option_id`     |
+| `POST /api/stories/{story_id}/intro`    | anyone    | The chosen picture: "Tommaso … says:" (LLM) and his line                        |
+| `POST /api/stories/{story_id}/review`   | anyone    | Right or not + Tommaso's sentence; saved for logged-in children                |
 | `POST /api/tts` · `GET /api/tts/status` | anyone    | A sentence as audio · which voice is in use                                    |
 
 ## 9. Tests and code quality
