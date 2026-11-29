@@ -195,4 +195,5 @@ def test_story_list_is_only_for_therapists(client, child, therapist_token):
     assert client.get("/api/stories").status_code == 401
     assert client.get("/api/stories", headers=auth(child["token"])).status_code == 403
     stories = client.get("/api/stories", headers=auth(therapist_token)).json()["stories"]
-    assert stories[0]["id"] == "the_secret_message"
+    ids = [s["id"] for s in stories]
+    assert "the_secret_message" in ids and "the_closed_door" in ids

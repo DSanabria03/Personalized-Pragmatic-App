@@ -227,6 +227,64 @@ Text can be a plain string or `{"en": "...", "it": "..."}`. The story's `categor
 therapist's Activities page (`frontend/src/data/activities.js`). Pictures go in
 `frontend/public/resources/stories/<story_id>/`.
 
+### The new exercise screen: "The closed door" (animated, observer story)
+
+"Let's explore" now opens **The closed door** (`backend/data/stories/the_closed_door.json`) on the new exercise
+screen from Giovanni's Figma design (`frontend/src/components/SceneExercise.jsx`, `frontend/src/styles/SceneExercise.css`).
+`CURRENT_STORY` in `frontend/src/App.jsx` chooses the story: set it to `'the_secret_message'` for the restaurant story.
+
+- **Observer story** (`"mode": "observer"`): Pip is the **storyteller** who watches with the child; the scene's
+  `"actor"` (Tommaso) does what the child chose and says the option's `"actor_says"` line, then the `"speaker"`
+  (Elena) reacts. `"answer_words"` lists phrases Pip may not say before the child has chosen. The LLM has its own
+  prompt sentence, example conversation and prepared sentences for this mode (`llm_service.py`); the restaurant
+  story is unchanged.
+- **Order**: Pip narrates (LLM) → Elena says her sentence → the child opens a picture (it grows; all three start the
+  same size) and presses **Check my answer** → Tommaso's line → Elena's reaction → Pip (LLM). Same grown-up pause,
+  hints, saving and "Great job" screen as before. **Hint** calls `POST /api/stories/{id}/hint` (clue from the story
+  file, no LLM).
+- **Artwork**: `frontend/src/assets/stories/the_closed_door/` (scene + one SVG per picture), cut from Giovanni's Figma
+  export with `frontend/tools/split_closed_door_svg.py`. Tommaso was not in pictures 2 and 3 of the export, so he is
+  added from his own SVG: drawing (picture 2) and, with the pencil put down, holding the door (picture 3).
+  `frontend/src/data/storyArt.js` links each story and scene to its SVGs.
+- **Animations** (CSS only): every moving part has a class (`cd-elena`, `cd-tommaso`, `cd-head`, `cd-boxes`,
+  `cd-pencil`, `cd-dot`). Each part has its own uneven loop with a different length, so the movement doesn't look
+  robotic. While a sentence is read aloud the screen gets `talk-elena` / `talk-tommaso`, so that character's head
+  nods exactly as long as the audio plays; while Elena talks, Tommaso turns grey and her thought circles pulse.
+  **Reduce motion** in Settings (or the computer's own setting) stops all movement.
+- **Hover preview**: when the mouse (or keyboard focus) is on a picture, it grows, plays the start of its scene
+  (`cdx-play-A/B/C`, e.g. Tommaso stands up / leans over with his drawing / walks to the door and it opens) and a
+  short sentence says what starts to happen. The sentence is the option's `"preview"` in the story file. It never
+  tells the ending: Elena's reaction only comes after "Check". On touch screens, tapping a picture shows the same.
+
+### The child's pages in the new design (Figma "Child · … · New design")
+
+The old child screens (old child home, old settings, StoryPlay, StoryDone and the footer) are gone. A child now goes:
+**home → Play → "Let's play" → welcome → the story → the end**, and can open **My secret messages** and **Settings**.
+
+| Screen | File | Figma frame |
+|---|---|---|
+| Child home with progress, journal, badges, games at home | `components/ChildHome.jsx` | Child · Home with progress |
+| Let's play (all stories, only *The closed door* is ready) | `components/StoryPicker.jsx`, `data/stories.js` | MacBook Pro 14" - 42 |
+| Welcome: Pip says hello and thanks the child (LLM) | `components/StoryWelcome.jsx` | – |
+| The story (animated, Pip narrates, hover reads the picture aloud) | `components/SceneExercise.jsx` | MacBook Pro 14" - 38 |
+| End of the story | `components/StoryEnd.jsx` | – |
+| My secret messages | `components/SecretCollection.jsx` | Child · Secret message collection |
+| Settings | `components/Settings.jsx` | Child · Settings |
+
+- **Welcome (LLM):** `POST /api/stories/{id}/welcome` → `llm_service.welcome()`. Pip greets the child by name and thanks them
+  for being there, without telling the story. Prepared sentence if Ollama is off. The story's first narration no longer
+  says hello again.
+- **Story opening:** while Pip narrates, Elena walks in from the left (behind Tommaso), stops at the door and struggles with
+  the handle and the wobbling boxes; her thought circles appear when she gets there (`cdx-arriving` in SceneExercise.css).
+- **Hover:** a picture grows, plays the start of its scene and Pip reads "What happens: …" aloud; moving away stops the voice.
+- **Reading aloud** is shared in `utils/speech.js` (backend voice or browser voice, slow speed, which word is being read).
+- **Secret messages found** come with `GET /api/me/progress` (`secrets`, `secrets_total`).
+- **Settings** (saved in the browser): language, voice, voice speed, highlight words, sound effects, reduce motion, calm mode,
+  break reminder, text size, easy-to-read font, high contrast, colour-blind friendly, pause for the grown-up, grown-up lock
+  (hold 3 seconds). The ones that change the look are classes on the app (`styles/Kid.css`).
+- **Story pictures** on "Let's play" are cut from the Figma frame: `public/resources/play/*.png`. A new story: add it to
+  `data/stories.js` with `ready: true` and its art to `data/storyArt.js`.
+
 ## 6. Data and privacy
 
 The app handles data about children, so it keeps as little as possible and keeps it on the laptop.
@@ -336,7 +394,7 @@ The tests never touch `data/pip.db`, and they fix "today" to a known date so the
 
 #### Exercises
 
-- The exercises and their screens are being redesigned (format, categories and the LLM's role).
+- The exercises are moving to the new screen: *The closed door* uses it; *The secret message* still uses the old one.
 - Only *Hidden requests* has exercises. *Metonymies*, *Truth and lies* and *Metaphors* are shown on the Activities
   page but are empty.
 - Activities is read-only: *Add exercise*, *Save changes*, reordering and the support selector are not built yet.

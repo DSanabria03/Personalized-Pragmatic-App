@@ -171,10 +171,41 @@ def _week(days: set[str], today: date | None = None) -> list[dict]:
     return week
 
 
+def _text(value, lang: str) -> str:
+    return value.get(lang) or value.get("en", "") if isinstance(value, dict) else (value or "")
+
+
+def _found_secrets(attempts: list, lang: str) -> list[dict]:
+    """The secret messages the child found ("My secret messages"), newest first. For each scene: what the
+    character said, what they really meant, the kind of message, and how it was found (first try, second try,
+    or later / with Pip's clue). Scenes of stories that no longer exist are skipped."""
+    files = {}
+    for path in sorted(STORIES_DIR.glob("*.json")):
+        story = json.loads(path.read_text(encoding="utf-8"))
+        files[story["id"]] = story
+    found: dict[tuple, dict] = {}
+    for a in attempts:      # oldest first: the first time a scene was solved counts
+        key = (a["story_id"], a["scene_id"])
+        if key in found or not (a["is_correct"] or a["outcome"] == "reveal"):
+            continue
+        story = files.get(a["story_id"])
+        scene = next((s for s in story["scenes"] if s["id"] == a["scene_id"]), None) if story else None
+        if not scene:
+            continue
+        how = "first_try" if a["is_correct"] and a["attempt_number"] == 1 else (
+            "second_try" if a["is_correct"] and a["attempt_number"] == 2 else "with_clue")
+        found[key] = {"story_id": a["story_id"], "scene_id": a["scene_id"], "category": story.get("category", ""),
+                      "story_title": _text(story.get("title"), lang), "quote": _text(scene.get("quote"), lang),
+                      "meaning": _text(scene.get("hidden_meaning"), lang), "how": how,
+                      "found_at": a["created_at"]}
+    return sorted(found.values(), key=lambda f: f["found_at"], reverse=True)
+
+
 def child_progress(child_id: int, language: str = "en") -> dict:
     lang = "it" if language == "it" else "en"
     with db() as con:
-        m = _measures(_finished_runs(con, child_id), _attempts_of(con, child_id))
+        attempts = _attempts_of(con, child_id)
+        m = _measures(_finished_runs(con, child_id), attempts)
     badges = []
     for b in BADGES:
         value = m[b["measure"]]
@@ -198,7 +229,17 @@ def child_progress(child_id: int, language: str = "en") -> dict:
         "week": week,
         "streak_days": streak,
         "badges": badges,
+        "secrets": _found_secrets(attempts, lang),
+        "secrets_total": {cat: len(scenes) for cat, scenes in _scenes_by_category().items()},
     }
+
+
+def _scenes_by_category() -> dict[str, list]:
+    """How many secret messages each kind of story has (stories that exist today)."""
+    totals: dict[str, list] = {}
+    for story in _story_scenes().values():
+        totals.setdefault(story["category"], []).extend(story["scenes"])
+    return totals
 
 
 # ---------------------------------------------------------------- the therapist's dashboard

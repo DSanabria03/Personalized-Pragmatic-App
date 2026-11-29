@@ -60,9 +60,24 @@ export async function api(path, { method = 'GET', body, token } = {}) {
 
 // ---------------------------------------------------------------- settings
 export const DEFAULT_SETTINGS = {
+  // Language and sound
   language: 'en', // 'en' or 'it'
-  voice: true, // Pip and the customers read their sentences aloud
+  voice: true, // Pip and the characters read their sentences aloud
+  voiceSpeed: 'normal', // 'slow' | 'normal'
+  highlightWords: true, // the word being read lights up
+  soundEffects: false, // a little chime when a secret message is found
+  // Calm and focus
+  reduceMotion: false, // true: the characters stand still (also follows the computer's setting)
+  calmMode: false, // softer colours and fewer decorations
+  breakReminder: '10', // 'off' | '10' | '20' minutes
+  // Seeing and reading
+  textSize: 'm', // 's' | 'm' | 'l'
+  easyFont: false, // a clearer font with more space between letters
+  highContrast: false, // darker text and stronger outlines
+  colourBlind: false, // colours that are easy to tell apart (pink becomes orange)
+  // For grown-ups
   grownUpPause: true, // pause for the therapist / grown-up after the first choice that doesn't fit
+  grownUpLock: true, // hold a button for 3 seconds before settings can be changed
 };
 
 export function loadSettings() {

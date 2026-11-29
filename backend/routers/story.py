@@ -10,6 +10,7 @@ Story API: the frontend calls these while the child plays a story.
     POST /api/stories/{story_id}/answer              the same + Pip's sentence (LLM), and the answer is saved
     POST /api/stories/{story_id}/start               a logged-in child starts playing -> run_id
     POST /api/stories/{story_id}/finish              Pip celebrates at the end + the results ("Great job" screen)
+    POST /api/stories/{story_id}/hint                the scene's clue (no LLM, nothing saved) for the Hint button
 
 If a child is logged in (Authorization: Bearer <token>), every answer is saved (SQLite, database.py) and the
 results count for their progress and the therapist's dashboard. Pip also uses the child's name.
@@ -17,6 +18,8 @@ Answers of guests (nobody logged in) are not saved: every attempt in the databas
 
 Stories live in data/stories/<story_id>.json. Text there can be a plain string or {"en": "...", "it": "..."}.
 "pip_role" (story or scene) says which character Pip plays, e.g. the waiter or one of the customers.
+"mode": "observer" (optional): Pip is the storyteller and watches with the child, and another character, the
+scene's "actor" (e.g. Tommaso), does what the child chose and says the option's "actor_says" line.
 """
 
 import json
@@ -69,6 +72,8 @@ def localized_scene(scene: dict, lang: str) -> dict:
             "text": pick(o["text"], lang),
             "image": o.get("image"),
             "animation": o.get("animation"),          # future: GIF/video of Pip doing this action
+            "actor_says": pick(o.get("actor_says", ""), lang),   # observer stories: what the actor says
+            "preview": pick(o.get("preview", ""), lang),         # shown while hovering: what starts to happen
             "reaction": {                              # how the customer reacts when Pip does this
                 "emotion": reaction.get("emotion", "neutral"),
                 "description": pick(reaction.get("description", ""), lang),
@@ -78,6 +83,7 @@ def localized_scene(scene: dict, lang: str) -> dict:
     return {
         "id": scene["id"],
         "speaker": scene["speaker"],
+        "actor": scene.get("actor", ""),           # observer stories: who does what the child chose
         "listener": pick(scene.get("listener", ""), lang),
         "situation": pick(scene["situation"], lang),
         "quote": pick(scene["quote"], lang),
@@ -89,12 +95,18 @@ def localized_scene(scene: dict, lang: str) -> dict:
         "hidden_meaning": pick(scene["hidden_meaning"], lang),
         "hint": pick(scene.get("hint", ""), lang),
         "after_right_action": pick(scene.get("after_right_action", ""), lang),
+        "answer_words": pick(scene.get("answer_words") or [], lang),
     }
 
 
 def pip_role(story: dict, raw_scene: dict, lang: str) -> str:
     """Which character Pip plays: the scene's own pip_role if it has one, otherwise the story's."""
     return pick(raw_scene.get("pip_role") or story.get("pip_role") or "a helper in the story", lang)
+
+
+def is_observer(story: dict) -> bool:
+    """Observer story: Pip watches with the child, another character acts (see the top of this file)."""
+    return story.get("mode") == "observer"
 
 
 def find_scene(story: dict, scene_id: str) -> tuple[int, dict]:
@@ -180,18 +192,39 @@ def get_story(story_id: str, language: str = "en"):
     scenes = []
     for raw in story["scenes"]:
         s = localized_scene(raw, lang)
-        public = {k: s[k] for k in ("id", "speaker", "listener", "quote", "question", "image")}
+        public = {k: s[k] for k in ("id", "speaker", "actor", "listener", "situation", "quote", "question", "image")}
         # options without reactions: a happy reaction would give the answer away in the browser
-        public["options"] = [{k: o[k] for k in ("id", "text", "image")} for o in s["options"]]
+        public["options"] = [{k: o[k] for k in ("id", "text", "image", "preview")} for o in s["options"]]
         scenes.append(public)
     return {
         "id": story["id"],
         "category": story.get("category"),
         "title": pick(story["title"], lang),
         "setting": pick(story["setting"], lang),
+        "mode": story.get("mode", "pip_acts"),
         "language": lang,
         "scenes": scenes,          # no "correct" here, so it can't be peeked at in the browser
     }
+
+
+class WelcomeRequest(BaseModel):
+    language: str = "en"
+    pip_name: PipName = "Pip"
+    child_name: ChildName = None
+
+
+@router.post("/{story_id}/welcome")
+def welcome(story_id: str, req: WelcomeRequest, user: OptionalUser):
+    """Welcome screen before the story: Pip says hello and thanks the child for being there (LLM, with a
+    prepared sentence if the LLM is not available). Says nothing about the scene, so nothing is given away."""
+    lang = check_language(req.language)
+    story = load_story(story_id)
+    first = story["scenes"][0]
+    speech = llm_service.welcome(
+        lang, req.pip_name, pip_role(story, first, lang), pick(story["title"], lang), pick(story["setting"], lang),
+        child_name=child_name_for(logged_in_child(user), req.child_name),
+    )
+    return {"story_id": story["id"], "welcome": speech, "title": pick(story["title"], lang)}
 
 
 @router.post("/{story_id}/narrate")
@@ -204,6 +237,7 @@ def narrate(story_id: str, req: NarrateRequest, user: OptionalUser):
     speech = llm_service.narrate_scene(
         lang, req.pip_name, pip_role(story, raw, lang), pick(story["setting"], lang), scene, previous,
         is_first=(index == 0), child_name=child_name_for(logged_in_child(user), req.child_name),
+        observer=is_observer(story),
     )
     return {"scene_id": scene["id"], "narration": speech, "speaker": scene["speaker"],
             "listener": scene["listener"], "quote": scene["quote"]}
@@ -240,11 +274,13 @@ def evaluate(story_id: str, req: AnswerRequest):
         "hidden_meaning": scene["hidden_meaning"] if scene_done else None,
         # what Pip does and how the customer reacts (shown and spoken before Pip's sentence)
         "action": {
-            "text": llm_service.as_pip(picked["text"], req.pip_name),
+            "text": picked["text"] if is_observer(story) else llm_service.as_pip(picked["text"], req.pip_name),
             "image": picked["image"],
             "animation": picked["animation"],
         },
         "reaction": {"speaker": scene["speaker"], **picked["reaction"]},
+        # observer stories: the actor (e.g. Tommaso) does the chosen option and says this line first
+        "actor": {"name": scene["actor"], "says": picked["actor_says"]} if is_observer(story) else None,
         # for the pause after the first try: helps the therapist / grown-up talk it through with the child
         "for_grown_up": {"hint": scene["hint"], "hidden_meaning": scene["hidden_meaning"]} if outcome == "retry" else None,
     }
@@ -268,6 +304,7 @@ def answer(story_id: str, req: AnswerRequest, user: OptionalUser):
         lang, req.pip_name, pip_role(story, raw, lang), scene, picked["text"], outcome, req.attempt,
         reaction=picked["reaction"]["description"],
         child_name=child_name_for(child, req.child_name),
+        observer=is_observer(story),
     )
 
     if child:   # saved for the child's progress and the therapist's dashboard
@@ -309,7 +346,8 @@ def finish(story_id: str, req: FinishRequest, user: OptionalUser):
                 if not solved_ids or s["id"] in solved_ids]
     role = pick(story.get("pip_role") or "a helper in the story", lang)
     speech = llm_service.finish_story(lang, req.pip_name, role, pick(story["title"], lang), meanings,
-                                      child_name=child_name_for(child, req.child_name))
+                                      child_name=child_name_for(child, req.child_name),
+                                      observer=is_observer(story))
 
     result = {"speech": speech, "summary": summary, "progress": after, "new_badges": [], "level_up": False}
     if before and after:
@@ -317,3 +355,17 @@ def finish(story_id: str, req: FinishRequest, user: OptionalUser):
         result["new_badges"] = [b for b in after["badges"] if b["earned"] and b["id"] not in had]
         result["level_up"] = after["level"] > before["level"]
     return result
+
+
+class HintRequest(BaseModel):
+    scene_id: str
+    language: str = "en"
+
+
+@router.post("/{story_id}/hint")
+def hint(story_id: str, req: HintRequest):
+    """The scene's clue for the Hint button. Fixed text from the story file (no LLM, never the answer)."""
+    lang = check_language(req.language)
+    story = load_story(story_id)
+    _, raw = find_scene(story, req.scene_id)
+    return {"scene_id": raw["id"], "hint": localized_scene(raw, lang)["hint"]}

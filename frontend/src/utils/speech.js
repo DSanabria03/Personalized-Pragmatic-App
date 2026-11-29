@@ -1,0 +1,161 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { API } from '../api';
+
+// Reading sentences aloud, shared by the welcome screen and the exercise.
+//   speak(text, who)  who: 'pip' | 'speaker' | 'actor'. Returns a promise that ends when the audio has ended,
+//                     so the next step (and the next animation) only starts then.
+//   stop()            stops whatever is being read (the promise of that sentence ends too).
+//   speaking          who is talking now (null = nobody): the screen moves that character.
+//   spoken            { text, word } the sentence being read and the number of the word being read now
+//                     (for "Highlight words" in Settings).
+// The backend voice (Piper or ElevenLabs) is used when there is one, otherwise the browser's own voice.
+// "Voice speed: Slow" in Settings plays everything a bit slower.
+
+let providerPromise = null;
+function backendVoice() {
+  if (!providerPromise) {
+    providerPromise = fetch(`${API}/api/tts/status`)
+      .then((r) => r.json())
+      .then((d) => d.provider || 'browser')
+      .catch(() => 'browser');
+  }
+  return providerPromise;
+}
+
+const words = (text) => text.split(/\s+/).filter(Boolean);
+
+// The number of the word at this point of the sentence (0..1), counted by letters, not by words.
+function wordAt(text, fraction) {
+  const list = words(text);
+  const total = list.reduce((n, w) => n + w.length + 1, 0);
+  let seen = 0;
+  for (let i = 0; i < list.length; i += 1) {
+    seen += list[i].length + 1;
+    if (seen / total >= fraction) return i;
+  }
+  return list.length - 1;
+}
+
+export function useSpeech({ language = 'en', voice = true, slow = false } = {}) {
+  const lang = language === 'it' ? 'it' : 'en';
+  const [speaking, setSpeaking] = useState(null);
+  const [spoken, setSpoken] = useState(null);
+  const stopCurrent = useRef(() => {});
+  const audioRef = useRef(null);
+
+  const stop = useCallback(() => {
+    stopCurrent.current();
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (audioRef.current) audioRef.current.pause();
+  }, []);
+
+  useEffect(() => stop, [stop]); // nothing keeps talking after the screen is closed
+
+  const speak = useCallback(
+    (text, who = 'pip') =>
+      new Promise((resolve) => {
+        stopCurrent.current();
+        if (!text) {
+          resolve();
+          return;
+        }
+        let finished = false;
+        let safety = null;
+        let ticker = null;
+        const showWord = (fraction) => {
+          const word = wordAt(text, Math.min(Math.max(fraction, 0), 1));
+          setSpoken((s) => (s && s.text === text && s.word === word ? s : { text, word }));
+        };
+        const done = () => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(safety);
+          clearInterval(ticker);
+          setSpeaking(null);
+          setSpoken(null);
+          resolve();
+        };
+        stopCurrent.current = done;
+        setSpeaking(who);
+        showWord(0);
+
+        // Voice off (or no voice at all): the sentence is "read" silently, at reading speed.
+        const readSilently = () => {
+          const ms = (1200 + text.length * 55) * (slow ? 1.25 : 1);
+          const start = Date.now();
+          clearInterval(ticker);
+          ticker = setInterval(() => showWord((Date.now() - start) / ms), 120);
+          clearTimeout(safety);
+          safety = setTimeout(done, ms);
+        };
+        if (!voice) {
+          readSilently();
+          return;
+        }
+        const startSafety = (extraMs = 0) => {
+          clearTimeout(safety);
+          safety = setTimeout(done, (2500 + text.length * 90) * (slow ? 1.3 : 1) + extraMs);
+        };
+        startSafety(60000);
+
+        const withBrowser = () => {
+          if (!('speechSynthesis' in window)) {
+            readSilently();
+            return;
+          }
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(text);
+          utterance.lang = lang === 'it' ? 'it-IT' : 'en-US';
+          utterance.rate = slow ? 0.78 : 0.95;
+          utterance.pitch = who === 'actor' ? 0.85 : who === 'speaker' ? 1.15 : 1; // three different voices
+          utterance.onboundary = (e) => {
+            if (!finished && typeof e.charIndex === 'number') showWord(e.charIndex / text.length);
+          };
+          utterance.onend = done;
+          utterance.onerror = done;
+          window.speechSynthesis.speak(utterance);
+        };
+
+        backendVoice()
+          .then((provider) => {
+            if (provider === 'browser') throw new Error('no backend voice');
+            return fetch(`${API}/api/tts`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              // the backend has two voices: Pip's and the characters'
+              body: JSON.stringify({ text, language: lang, speaker: who === 'pip' ? 'pip' : 'customer' }),
+            });
+          })
+          .then((r) => {
+            if (!r.ok) throw new Error(`tts ${r.status}`);
+            return r.blob();
+          })
+          .then((blob) => {
+            if (finished) return undefined;
+            const url = URL.createObjectURL(blob);
+            const audio = new Audio(url);
+            audio.playbackRate = slow ? 0.82 : 1;
+            audioRef.current = audio;
+            const end = () => {
+              URL.revokeObjectURL(url);
+              done();
+            };
+            audio.onended = end;
+            audio.onerror = end;
+            audio.ontimeupdate = () => {
+              if (audio.duration) showWord(audio.currentTime / audio.duration);
+            };
+            startSafety();
+            return audio.play();
+          })
+          .catch(() => {
+            if (finished) return;
+            startSafety();
+            withBrowser();
+          });
+      }),
+    [lang, voice, slow],
+  );
+
+  return { speak, stop, speaking, spoken };
+}
