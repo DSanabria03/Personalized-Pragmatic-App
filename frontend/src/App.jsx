@@ -64,7 +64,7 @@ export default function App() {
   const [session, setSession] = useState(loadSession); // { token, role: 'child' | 'therapist', name, practice }
   const [settings, setSettings] = useState(loadSettings); // { language, voice, grownUpPause, reduceMotion }
   const [screen, setScreen] = useState(() => startScreen(loadSession()));
-  const [previous, setPrevious] = useState('home'); // where "Back" in Settings goes
+  const [previous, setPrevious] = useState('home'); // the screen Settings was opened from: "Save and play" goes back there
   const [newChild, setNewChild] = useState(null); // the child just added (for the code screen)
   const [lastResult, setLastResult] = useState(null); // results of the story just played
   const [dashboardChild, setDashboardChild] = useState(null); // the child the therapist's child page shows (none = the first one)
@@ -212,7 +212,7 @@ export default function App() {
       )}
       {shown === 'settings' && (
         <Settings settings={settings} session={session} onNavigate={onNavigate} onLogout={logout}
-          onSave={(next) => { updateSettings(next); go(session && session.role === 'therapist' ? previous : 'play'); }} />
+          onSave={(next) => { updateSettings(next); go(previous); }} />
       )}
       {shown === 'play' && <StoryPicker language={settings.language} onNavigate={onNavigate} onPick={openStory} />}
       {shown === 'welcome' && (
