@@ -52,16 +52,24 @@ class PipSays(BaseModel):
     speech: str
 
 
-def system_prompt(lang: str, pip_name: str, role: str) -> str:
+def system_prompt(lang: str, pip_name: str, role: str, observer: bool = False) -> str:
+    if observer:   # Pip watches the story together with the child; another character acts
+        together = ("You watch the other characters together with the child. They sometimes say things in an "
+                    "indirect way, and together you find out what they really want.")
+        solving = "unless you are told what happens now"
+    else:          # Pip plays a character and does what the child suggests
+        together = ("The other characters sometimes say things in an indirect way, and the child helps you "
+                    "understand what they really want.")
+        solving = "unless you are told what you do now"
     return f"""You are {pip_name}. In this story you are {role}. You talk to a child aged 6 to 10 who is your helper.
 You always speak as {pip_name} in first person ("I", "me", "my"). You never speak as another character.
-The other characters sometimes say things in an indirect way, and the child helps you understand what they really want.
+{together}
 
 Rules:
 - Speak {LANGUAGES[lang]} only.
 - Short, simple, warm sentences for a small child. Respect the maximum number of sentences.
 - Never invent words for other characters. Never use quotation marks.
-- Never describe anyone solving the problem, unless you are told what you do now.
+- Never describe anyone solving the problem, {solving}.
 - Never say "wrong", "mistake", "incorrect" or "bad".
 - Only talk about the story. No emojis. Your words are read aloud.
 Answer with JSON: {{"speech": "what you say"}}"""
@@ -129,21 +137,120 @@ EXAMPLES = {
 }
 
 
+# Observer stories ("mode": "observer" in the story file): Pip is the storyteller and watches the story with the
+# child; another character (the "actor", e.g. Tommaso) does what the child chose. Same toy shop, other roles.
+EXAMPLES_OBSERVER = {
+    "welcome": (
+        "The child just opened the game. Say hello warmly, say who you are, thank the child for being here, "
+        "and say that together you will look at a little story and find a secret message. Do not tell the story "
+        "yet. Maximum 3 sentences.\nStory: The teddy bear\nPlace: the toy shop",
+        "Hi friend, I'm Pip! Thank you for being here with me today. Let's look at a little story in the toy shop "
+        "together and find its secret message!",
+    ),
+    "intro": (
+        "Start the story. You already said hello, so do not greet again. Say where we are and what you see, "
+        "like a storyteller. End by saying we should listen to what the speaker says. Maximum 4 sentences.\n"
+        "Place: the toy shop\nWhat you see: Anna is standing at the shelf and the teddy bear is up high. "
+        "Leo is reading a comic next to her.\nSpeaker: Anna",
+        "Our story starts in the toy shop. Look, Anna is standing at the shelf and the teddy bear is up high, "
+        "while Leo reads his comic. Let's listen to what Anna says.",
+    ),
+    "next": (
+        "Continue the story. Thank your helper, then say what you see now. End by saying we should listen to what "
+        "the speaker says. Maximum 3 sentences.\n"
+        "What happened before: Leo took the teddy bear down and Anna went home happy.\n"
+        "What you see now: Leo drops all his marbles on the floor.\nSpeaker: Leo",
+        "Thanks to you, Anna got her teddy bear! Oh no, now Leo dropped all his marbles. Let's listen to what he says.",
+    ),
+    "correct": (
+        "Your helper chose the right idea. Talk to your helper with \"you\". Praise them happily, say what the "
+        "speaker really meant, and say what happens now. Maximum 3 sentences.\n"
+        "Speaker: Anna\nAnna said: I can never reach that teddy bear!\n"
+        "Your helper chose: Leo takes the teddy bear down for Anna.\nThen: Anna smiles.\n"
+        "What Anna really meant: Can you help me get the teddy bear?\n"
+        "What happens now: Leo gives Anna the teddy bear.",
+        "Yes, well done! Anna wasn't only saying that the shelf is high, she was asking for help. "
+        "Now Leo gives her the teddy bear!",
+    ),
+    "retry": (
+        "Your helper's idea does not fit yet. You saw how the speaker reacted. Talk to your helper with \"you\": "
+        "notice the reaction kindly, then ask ONE simple question about what the speaker really wants. "
+        "Do not give the answer. Maximum 2 sentences.\n"
+        "Speaker: Anna\nAnna said: I can never reach that teddy bear!\n"
+        "Your helper chose: Leo keeps reading his comic.\nThen: Anna looks sad.",
+        "Oh, Anna looks a bit sad now. Why do you think she said the teddy bear is so high up?",
+    ),
+    "hint": (
+        "Your helper tried again and it still does not fit. Talk to your helper with \"you\". Encourage them and "
+        "give the clue in your own words. Do not give the answer. Maximum 2 sentences.\n"
+        "Speaker: Anna\nAnna said: I can never reach that teddy bear!\n"
+        "Then: Anna looks confused.\nClue: Anna is stretching her arms, but she is too small.",
+        "You're thinking so hard, thank you! Here's a clue: Anna is stretching her arms, but she is too small.",
+    ),
+    "reveal": (
+        "Your helper tried many times. Talk to your helper with \"you\". Say kindly that we figured it out together, "
+        "say what the speaker really meant and what happens now, and thank them for trying so hard. "
+        "Maximum 3 sentences.\n"
+        "Speaker: Anna\nAnna said: I can never reach that teddy bear!\n"
+        "What Anna really meant: Can you help me get the teddy bear?\n"
+        "What happens now: Leo gives Anna the teddy bear.",
+        "We figured it out together! Anna was asking for help, so Leo takes the teddy bear down for her. "
+        "Thank you for trying so hard!",
+    ),
+    "finish": (
+        "The story is over. Talk to your helper with \"you\" and thank them, remember what the characters really "
+        "meant, and say that people sometimes ask for help without saying it directly. Maximum 3 sentences.\n"
+        "What the characters really meant: Anna wanted help to get the teddy bear.",
+        "What a great story! Anna asked for help without saying it directly, and you found out. "
+        "You are a real secret-message detective!",
+    ),
+}
+
+
 # ---------- checking what the model wrote ----------
 def _sentences(text: str) -> int:
     return len([s for s in re.split(r"[.!?]+", text) if s.strip()])
 
 
 # words from the toy-shop examples: if they show up, the model copied the example instead of the story
-EXAMPLE_WORDS = ["anna", "leo", "teddy", "toy shop", "puzzle", "negozio di giocattoli", "orsacchiotto"]
+EXAMPLE_WORDS = ["anna", "leo", "teddy", "toy shop", "puzzle", "negozio di giocattoli", "orsacchiotto",
+                 "comic", "fumetto", "marbles", "biglie"]
 # Pip must talk TO the child, never ABOUT the child
 ABOUT_THE_CHILD = ["the child", "the kid", "il bambino", "la bambina", "il bimbo", "la bimba"]
 
 
-def check_speech(speech: str, max_sentences: int, forbidden: list[str], required: list[str] = ()) -> str | None:
+DEFAULT_PIP = "Pip"
+# "I'm Milly", "I am Milly", "sono Milly", "mi chiamo Milly": the name Pip gives itself
+# ("ci sono Mike" = "there is Mike", not Pip's name)
+SAYS_OWN_NAME = re.compile(r"\b(?:I'm|I am|my name is|(?<![Cc]i )sono|mi chiamo)\s+([A-ZÀ-Ý][\w'-]*)")
+
+
+def with_pip_name(text: str, pip_name: str) -> str:
+    """The examples and the story files say "Pip". If the child chose another Pip (e.g. MILO), use that name
+    everywhere, otherwise the small model mixes the two names up ("Thanks for helping Pip and Mike")."""
+    if not text or pip_name == DEFAULT_PIP:
+        return text
+    return re.sub(rf"\b{DEFAULT_PIP}\b", pip_name, text)
+
+
+def wrong_name(speech: str, pip_name: str) -> str | None:
+    """Pip calls itself by another name, or says "Pip" although the child chose another one."""
+    for name in SAYS_OWN_NAME.findall(speech):
+        if name.lower() != pip_name.lower():
+            return name
+    if pip_name != DEFAULT_PIP and re.search(rf"\b{DEFAULT_PIP}\b", speech):
+        return DEFAULT_PIP
+    return None
+
+
+def check_speech(speech: str, max_sentences: int, forbidden: list[str], required: list[str] = (),
+                 pip_name: str = DEFAULT_PIP) -> str | None:
     """Returns a reason if the answer is not usable, or None if it's fine."""
     if not speech:
         return "empty"
+    other = wrong_name(speech, pip_name)
+    if other:
+        return f"uses the wrong name for Pip: {other!r}"
     lower = speech.lower()
     for word in EXAMPLE_WORDS:
         if re.search(rf"\b{re.escape(word)}\b", lower):
@@ -164,11 +271,14 @@ def check_speech(speech: str, max_sentences: int, forbidden: list[str], required
     return None
 
 
-def _ask(lang, pip_name, role, job, text, fallback, max_sentences, forbidden=(), required=()):
+def _ask(lang, pip_name, role, job, text, fallback, max_sentences, forbidden=(), required=(), observer=False):
     """Ask the model what Pip says. Two tries, then the prepared sentence."""
-    example_question, example_answer = EXAMPLES[job]
+    # Everything the model reads (and the prepared sentence) uses the chosen Pip's name, never "Pip" + another name.
+    examples = EXAMPLES_OBSERVER if observer else EXAMPLES
+    example_question, example_answer = (with_pip_name(part, pip_name) for part in examples[job])
+    text, fallback, role = (with_pip_name(part, pip_name) for part in (text, fallback, role))
     messages = [
-        {"role": "system", "content": system_prompt(lang, pip_name, role)},
+        {"role": "system", "content": system_prompt(lang, pip_name, role, observer)},
         {"role": "user", "content": example_question},
         {"role": "assistant", "content": json.dumps({"speech": example_answer})},
         {"role": "user", "content": text + f"\nAnswer in {LANGUAGES[lang]}."},
@@ -189,7 +299,7 @@ def _ask(lang, pip_name, role, job, text, fallback, max_sentences, forbidden=(),
         except Exception as error:  # Ollama off, model not downloaded, timeout, odd output...
             print(f"[llm] using fallback sentence ({type(error).__name__}: {error})")
             return fallback
-        problem = check_speech(speech, max_sentences, list(forbidden), list(required))
+        problem = check_speech(speech, max_sentences, list(forbidden), list(required), pip_name)
         if problem is None:
             return speech
         print(f"[llm] answer rejected ({problem}): {speech}")
@@ -244,55 +354,103 @@ def as_pip(option_text: str, pip_name: str) -> str:
 
 
 def _answer_words(scene) -> list[str]:
-    """Phrases that would give the answer away before the child chose (taken from the right option)."""
+    """Phrases that would give the answer away before the child chose.
+    Best: the story file lists them ("answer_words"). Otherwise: words taken from the right option."""
+    if scene.get("answer_words"):
+        return list(scene["answer_words"])
     words = re.findall(r"[\w']+", scene["correct_text"].lower())
     skip = {"the", "a", "an", "to", "of", "and", "or", "if", "is", "are", "them", "they", "waiter", "il", "la",
             "lo", "le", "i", "gli", "un", "una", "di", "e", "o", "se", "cameriere", "per", "al", "il", "the", "table",
             "tavolo", "brings", "porta", "asks", "chiede", "customers", "clienti",
             "sono", "essere", "loro"}
-    return [w for w in words if w not in skip and len(w) > 3]
+    names = {scene.get("speaker", "").lower(), scene.get("actor", "").lower()}   # the characters may be named
+    return [w for w in words if w not in skip and w not in names and len(w) > 3]
+
+
+# Observer stories: Pip watches with the child, the "actor" (e.g. Tommaso) does what the child chose.
+FALLBACK_OBSERVER = {
+    "en": {
+        "welcome": "Hi, I'm {pip}! Thank you for being here with me today. Let's look at a little story together "
+                   "and find its secret message!",
+        "intro": "Our story begins. Look!",
+        "next": "Thank you, helper! Oh, look, something new is happening.",
+        "listen": "Let's listen to what {speaker} says.",
+        "correct": "Yes, well done! {meaning}",
+        "retry": "Hmm, look at {speaker}. Is that what {speaker} really needs?",
+        "hint": "Here is a little clue: {hint}",
+        "reveal": "Let's figure it out together! {meaning}",
+        "finish": "Thank you for watching the story with me! You understood the secret message.",
+    },
+    "it": {
+        "welcome": "Ciao, sono {pip}! Grazie di essere qui con me oggi. Guardiamo insieme una piccola storia e "
+                   "scopriamo il suo messaggio segreto!",
+        "intro": "La nostra storia comincia. Guarda!",
+        "next": "Grazie, aiutante! Oh, guarda, sta succedendo qualcosa di nuovo.",
+        "listen": "Ascoltiamo cosa dice {speaker}.",
+        "correct": "Sì, bravissimo! {meaning}",
+        "retry": "Mmm, guarda {speaker}. È davvero quello di cui ha bisogno {speaker}?",
+        "hint": "Ecco un piccolo indizio: {hint}",
+        "reveal": "Scopriamolo insieme! {meaning}",
+        "finish": "Grazie per aver guardato la storia con me! Hai capito il messaggio segreto.",
+    },
+}
 
 
 # ---------- Pip's jobs ----------
-def narrate_scene(lang, pip_name, role, setting, scene, previous_scene=None, is_first=False, child_name=None):
-    """Storyteller: Pip (in character) sets up the scene before the child hears the other character.
+def narrate_scene(lang, pip_name, role, setting, scene, previous_scene=None, is_first=False, child_name=None,
+                  observer=False):
+    """Storyteller: Pip sets up the scene before the child hears the other character.
     The other character's exact sentence (quote) is NOT generated: the frontend shows/speaks it from the JSON."""
-    f = FALLBACK[lang]
+    f = (FALLBACK_OBSERVER if observer else FALLBACK)[lang]
+    examples = EXAMPLES_OBSERVER if observer else EXAMPLES
+    label = "Speaker" if observer else "Customer"
     listen = f["listen"].format(speaker=scene["speaker"])
     if is_first:
         job, max_s = "intro", 4
-        text = (EXAMPLES["intro"][0].split("\n")[0] + "\n"
-                f"Place: {setting}\nWhat you see: {scene['situation']}\nCustomer: {scene['speaker']}")
+        text = (examples["intro"][0].split("\n")[0] + "\n"
+                f"Place: {setting}\nWhat you see: {scene['situation']}\n{label}: {scene['speaker']}")
         intro = f["intro"].format(pip=pip_name, role=role)
         if child_name:
             intro = intro.replace("Hi,", f"Hi {child_name},", 1).replace("Ciao,", f"Ciao {child_name},", 1)
         fallback = intro + " " + scene["situation"] + " " + listen
     else:
         job, max_s = "next", 3
-        text = (EXAMPLES["next"][0].split("\n")[0] + "\n"
+        text = (examples["next"][0].split("\n")[0] + "\n"
                 f"What happened before: {previous_scene['after_right_action']}\n"
-                f"What you see now: {scene['situation']}\nCustomer: {scene['speaker']}")
+                f"What you see now: {scene['situation']}\n{label}: {scene['speaker']}")
         fallback = f["next"] + " " + scene["situation"] + " " + listen
     forbidden = _answer_words(scene) + [scene["quote"][:25]]
     text = _with_name(text, child_name)
-    return _ask(lang, pip_name, role, job, text, fallback, max_s, forbidden, required=[scene["speaker"]])
+    return _ask(lang, pip_name, role, job, text, fallback, max_s, forbidden, required=[scene["speaker"]],
+                observer=observer)
 
 
-def react_to_answer(lang, pip_name, role, scene, picked_text, outcome, attempt, child_name=None, reaction=""):
+def react_to_answer(lang, pip_name, role, scene, picked_text, outcome, attempt, child_name=None, reaction="",
+                    observer=False):
     """Explainer + motivator. outcome is one of: "correct", "retry", "hint", "reveal"."""
-    f = FALLBACK[lang]
-    instruction = EXAMPLES[outcome][0].split("\n")[0]
-    who = f"Customer: {scene['speaker']}\n{scene['speaker']} said to you: {scene['quote']}\n"
-    if reaction:
-        who += f"You did your helper's idea, and then: {reaction}\n"
+    f = (FALLBACK_OBSERVER if observer else FALLBACK)[lang]
+    examples = EXAMPLES_OBSERVER if observer else EXAMPLES
+    instruction = examples[outcome][0].split("\n")[0]
+    if observer:
+        who = f"Speaker: {scene['speaker']}\n{scene['speaker']} said: {scene['quote']}\n"
+        if outcome != "hint":
+            who += f"Your helper chose: {picked_text}\n"
+        if reaction:
+            who += f"Then: {reaction}\n"
+        now = f"What happens now: {scene['after_right_action']}"
+    else:
+        who = f"Customer: {scene['speaker']}\n{scene['speaker']} said to you: {scene['quote']}\n"
+        if reaction:
+            who += f"You did your helper's idea, and then: {reaction}\n"
+        now = f"What you do now: {scene['after_right_action']}"
     forbidden = []
     if outcome == "correct":
-        text = (instruction + "\n" + who +
-                f"What {scene['speaker']} really meant: {scene['hidden_meaning']}\n"
-                f"What you do now: {scene['after_right_action']}")
+        text = instruction + "\n" + who + f"What {scene['speaker']} really meant: {scene['hidden_meaning']}\n" + now
         fallback, max_s = f["correct"].format(meaning=scene["hidden_meaning"]), 3
     elif outcome == "retry":
-        text = instruction + "\n" + who + f"Your helper's idea: {as_pip(picked_text, pip_name)}"
+        text = instruction + "\n" + who
+        if not observer:
+            text += f"Your helper's idea: {as_pip(picked_text, pip_name)}"
         fallback, max_s = f["retry"].format(speaker=scene["speaker"]), 2
         forbidden = _answer_words(scene)
     elif outcome == "hint":
@@ -300,18 +458,28 @@ def react_to_answer(lang, pip_name, role, scene, picked_text, outcome, attempt, 
         fallback, max_s = f["hint"].format(hint=scene["hint"]), 2
         forbidden = _answer_words(scene)
     else:  # reveal
-        text = (instruction + "\n" + who +
-                f"What {scene['speaker']} really meant: {scene['hidden_meaning']}\n"
-                f"What you do now: {scene['after_right_action']}")
+        text = instruction + "\n" + who + f"What {scene['speaker']} really meant: {scene['hidden_meaning']}\n" + now
         fallback, max_s = f["reveal"].format(meaning=scene["hidden_meaning"]), 3
-    return _ask(lang, pip_name, role, outcome, _with_name(text, child_name), fallback, max_s, forbidden)
+    return _ask(lang, pip_name, role, outcome, _with_name(text, child_name), fallback, max_s, forbidden,
+                observer=observer)
 
 
-def finish_story(lang, pip_name, role, title, discoveries, child_name=None):
+def welcome(lang, pip_name, role, title, setting, child_name=None):
+    """Host: Pip says hello on the welcome screen, before the story starts (observer stories)."""
+    text = (EXAMPLES_OBSERVER["welcome"][0].split("\n")[0] + "\n" + f"Story: {title}\nPlace: {setting}")
+    fallback = FALLBACK_OBSERVER[lang]["welcome"].format(pip=pip_name)
+    if child_name:
+        fallback = fallback.replace("Hi,", f"Hi {child_name},", 1).replace("Ciao,", f"Ciao {child_name},", 1)
+    return _ask(lang, pip_name, role, "welcome", _with_name(text, child_name), fallback, 3, observer=True)
+
+
+def finish_story(lang, pip_name, role, title, discoveries, child_name=None, observer=False):
     """Motivator: Pip thanks the child at the end of the story."""
-    text = (EXAMPLES["finish"][0].split("\n")[0] + "\n"
-            f"Story: {title}\nWhat the customers really meant: " + "; ".join(discoveries))
-    fallback = FALLBACK[lang]["finish"]
+    examples = EXAMPLES_OBSERVER if observer else EXAMPLES
+    who = "characters" if observer else "customers"
+    text = (examples["finish"][0].split("\n")[0] + "\n"
+            f"Story: {title}\nWhat the {who} really meant: " + "; ".join(discoveries))
+    fallback = (FALLBACK_OBSERVER if observer else FALLBACK)[lang]["finish"]
     if child_name:
         fallback = fallback.replace("!", f", {child_name}!", 1)
-    return _ask(lang, pip_name, role, "finish", _with_name(text, child_name), fallback, 3)
+    return _ask(lang, pip_name, role, "finish", _with_name(text, child_name), fallback, 3, observer=observer)

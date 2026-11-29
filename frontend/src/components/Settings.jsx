@@ -1,129 +1,263 @@
-// Settings for the whole app. Opened from "Settings" in the top bar (not available during a story,
-// so nothing changes in the middle of a game). Saved in this browser.
+import { useEffect, useRef, useState } from 'react';
+import { DEFAULT_SETTINGS } from '../api';
+import KidHeader from './KidHeader';
+import '../styles/Kid.css';
 
+// Settings (Figma "Child · Settings · New design"). Four groups: language and sound, calm and focus,
+// seeing and reading, for grown-ups. Changes are tried out here and kept with "Save and play".
+// With "Grown-up lock" on, a child first holds the lock button for 3 seconds (so nothing changes by accident);
+// a logged-in therapist never needs to.
 const TEXT = {
   en: {
     title: 'Settings',
-    intro: 'These settings are used from the next story on.',
-    language: 'Language',
-    languageHelp: 'The language of the stories, Pip and the customers.',
-    voice: "Pip's voice",
-    voiceHelp: 'Pip and the customers read their sentences aloud.',
-    pause: 'Pause for the grown-up',
-    pauseHelp: 'After the first choice that doesn’t fit, the game pauses so a therapist or grown-up can talk it through with the child.',
-    on: 'On',
-    off: 'Off',
-    account: 'Account',
-    child: 'Playing as',
-    therapist: 'Logged in as therapist',
-    guest: 'Not logged in.',
-    logout: 'Log out',
-    back: '← Back',
+    intro: 'Choose how Pip looks, sounds and helps you. A grown-up can help you too!',
+    sound: 'Language and sound', soundSub: 'How Pip talks to you.',
+    language: 'Language', languageSub: 'Stories and Pip in your language.',
+    voice: 'Pip’s voice', voiceSub: 'Pip reads everything out loud.',
+    speed: 'Voice speed', speedSub: 'Slower is easier to follow.', slow: 'Slow', normal: 'Normal',
+    highlight: 'Highlight words', highlightSub: 'Words light up while Pip reads them.',
+    effects: 'Sound effects', effectsSub: 'Little sounds when you find a secret message.',
+    calm: 'Calm and focus', calmSub: 'Make the screen quieter when you need it.',
+    motion: 'Reduce motion', motionSub: 'Characters stand still instead of moving.',
+    calmMode: 'Calm mode', calmModeSub: 'Softer colours and fewer decorations during stories.',
+    breaks: 'Break reminder', breaksSub: 'Pip reminds you to take a little break.', off: 'Off', min: (n) => `${n} min`,
+    seeing: 'Seeing and reading', seeingSub: 'Make text and colours easier for you.',
+    textSize: 'Text size',
+    font: 'Easy-to-read font', fontSub: 'A clearer font with more space between letters.',
+    contrast: 'High contrast', contrastSub: 'Darker text and stronger outlines.',
+    colour: 'Colour-blind friendly', colourSub: 'Uses colours that are easy to tell apart. Pip always shows symbols and words too, never only colours.',
+    preview: 'PREVIEW', previewSays: 'Alex says:', previewQuote: ' “That ball looks fun!”', reading: 'Pip is reading:', word: 'ball',
+    grown: 'For grown-ups', grownSub: 'Settings for parents and therapists.',
+    pause: 'Pause for the grown-up', pauseSub: 'After the first try, the game waits so you can talk about it together.',
+    lock: 'Grown-up lock', lockSub: 'Hold the button for 3 seconds to change settings, so nothing changes by accident.',
+    locked: 'Settings are locked', hold: 'Hold for 3 seconds to change', unlocked: 'Unlocked',
+    reset: 'Back to default', save: 'Save and play',
+    playingAs: (n) => `Playing as ${n}`, therapist: (n) => `Logged in as ${n}`, logout: 'Log out',
+    on: 'On', offWord: 'Off',
   },
   it: {
     title: 'Impostazioni',
-    intro: 'Queste impostazioni valgono dalla prossima storia.',
-    language: 'Lingua',
-    languageHelp: 'La lingua delle storie, di Pip e dei clienti.',
-    voice: 'La voce di Pip',
-    voiceHelp: 'Pip e i clienti leggono le loro frasi ad alta voce.',
-    pause: "Pausa per l'adulto",
-    pauseHelp: 'Dopo la prima scelta che non va bene, il gioco si ferma così un terapista o un adulto può parlarne con il bambino.',
-    on: 'Sì',
-    off: 'No',
-    account: 'Account',
-    child: 'Giochi come',
-    therapist: 'Accesso come terapista',
-    guest: 'Non hai effettuato l’accesso.',
-    logout: 'Esci',
-    back: '← Indietro',
+    intro: 'Scegli come Pip si vede, si sente e ti aiuta. Anche un adulto può aiutarti!',
+    sound: 'Lingua e suono', soundSub: 'Come ti parla Pip.',
+    language: 'Lingua', languageSub: 'Le storie e Pip nella tua lingua.',
+    voice: 'La voce di Pip', voiceSub: 'Pip legge tutto ad alta voce.',
+    speed: 'Velocità della voce', speedSub: 'Più lenta è più facile da seguire.', slow: 'Lenta', normal: 'Normale',
+    highlight: 'Evidenzia le parole', highlightSub: 'Le parole si illuminano mentre Pip le legge.',
+    effects: 'Effetti sonori', effectsSub: 'Piccoli suoni quando trovi un messaggio segreto.',
+    calm: 'Calma e concentrazione', calmSub: 'Rendi lo schermo più tranquillo quando ti serve.',
+    motion: 'Riduci il movimento', motionSub: 'I personaggi restano fermi invece di muoversi.',
+    calmMode: 'Modalità calma', calmModeSub: 'Colori più morbidi e meno decorazioni durante le storie.',
+    breaks: 'Promemoria pausa', breaksSub: 'Pip ti ricorda di fare una piccola pausa.', off: 'No', min: (n) => `${n} min`,
+    seeing: 'Vedere e leggere', seeingSub: 'Rendi testi e colori più facili per te.',
+    textSize: 'Grandezza del testo',
+    font: 'Carattere facile da leggere', fontSub: 'Un carattere più chiaro con più spazio tra le lettere.',
+    contrast: 'Contrasto alto', contrastSub: 'Testo più scuro e contorni più forti.',
+    colour: 'Adatto al daltonismo', colourSub: 'Usa colori facili da distinguere. Pip mostra sempre anche simboli e parole, mai solo colori.',
+    preview: 'ANTEPRIMA', previewSays: 'Alex dice:', previewQuote: ' “Quella palla sembra divertente!”', reading: 'Pip sta leggendo:', word: 'palla',
+    grown: 'Per gli adulti', grownSub: 'Impostazioni per genitori e terapisti.',
+    pause: "Pausa per l'adulto", pauseSub: 'Dopo il primo tentativo, il gioco aspetta così potete parlarne insieme.',
+    lock: 'Blocco per adulti', lockSub: 'Tieni premuto il pulsante per 3 secondi per cambiare le impostazioni, così niente cambia per sbaglio.',
+    locked: 'Le impostazioni sono bloccate', hold: 'Tieni premuto 3 secondi per cambiare', unlocked: 'Sbloccato',
+    reset: 'Valori iniziali', save: 'Salva e gioca',
+    playingAs: (n) => `Giochi come ${n}`, therapist: (n) => `Accesso come ${n}`, logout: 'Esci',
+    on: 'Sì', offWord: 'No',
   },
 };
 
-function Toggle({ value, onChange, labels }) {
+function Toggle({ on, onChange, label, disabled, t }) {
   return (
-    <div style={styles.segment} role="group">
-      {labels.map(([optionValue, label]) => (
-        <button key={String(optionValue)} type="button" onClick={() => onChange(optionValue)} aria-pressed={value === optionValue}
-          style={{ ...styles.segmentButton, ...(value === optionValue ? styles.segmentActive : {}) }}>
-          {label}
+    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled}
+      className={`kid-toggle${on ? ' is-on' : ''}`} onClick={() => onChange(!on)}>
+      <i />
+      <span className="kid-sr">{on ? t.on : t.offWord}</span>
+    </button>
+  );
+}
+
+function Choice({ value, options, onChange, label, disabled }) {
+  return (
+    <div className="kid-choice" role="radiogroup" aria-label={label}>
+      {options.map(([v, text, style]) => (
+        <button key={v} type="button" role="radio" aria-checked={value === v} disabled={disabled}
+          className={value === v ? 'is-on' : ''} style={style} onClick={() => onChange(v)}>
+          {text}
         </button>
       ))}
     </div>
   );
 }
 
-export default function Settings({ settings, onChange, onBack, session, onLogout }) {
-  const t = TEXT[settings.language === 'it' ? 'it' : 'en'];
-  const set = (key, value) => onChange({ ...settings, [key]: value });
-
+function Row({ title, sub, children }) {
   return (
-    <>
-      <header className="register-header">
-        <div className="register-header-left">
-          <button type="button" className="register-logo" onClick={onBack}>••</button>
-          <span style={{ fontWeight: 'bold', borderBottom: '2px solid #101914', paddingBottom: '8px' }}>{t.title}</span>
-        </div>
-        <nav className="register-nav">
-          <button type="button" onClick={onBack}>{t.back}</button>
-        </nav>
-      </header>
-
-      <main style={styles.page}>
-        <h1 style={{ margin: 0 }}>{t.title}</h1>
-        <p style={{ color: '#555', marginTop: 0 }}>{t.intro}</p>
-
-        <section style={styles.card}>
-          <div>
-            <h2 style={styles.h2}>{t.language}</h2>
-            <p style={styles.help}>{t.languageHelp}</p>
-          </div>
-          <Toggle value={settings.language} onChange={(v) => set('language', v)}
-            labels={[['en', '🇬🇧 English'], ['it', '🇮🇹 Italiano']]} />
-        </section>
-
-        <section style={styles.card}>
-          <div>
-            <h2 style={styles.h2}>{t.voice}</h2>
-            <p style={styles.help}>{t.voiceHelp}</p>
-          </div>
-          <Toggle value={settings.voice} onChange={(v) => set('voice', v)} labels={[[true, `🔊 ${t.on}`], [false, `🔇 ${t.off}`]]} />
-        </section>
-
-        <section style={styles.card}>
-          <div>
-            <h2 style={styles.h2}>{t.pause}</h2>
-            <p style={styles.help}>{t.pauseHelp}</p>
-          </div>
-          <Toggle value={settings.grownUpPause} onChange={(v) => set('grownUpPause', v)} labels={[[true, t.on], [false, t.off]]} />
-        </section>
-
-        <section style={styles.card}>
-          <div>
-            <h2 style={styles.h2}>{t.account}</h2>
-            <p style={styles.help}>
-              {!session && t.guest}
-              {session && session.role === 'child' && <>{t.child} <strong>{session.name}</strong></>}
-              {session && session.role === 'therapist' && <>{t.therapist}: <strong>{session.name}</strong></>}
-            </p>
-          </div>
-          {session && <button type="button" onClick={onLogout} style={styles.logout}>{t.logout}</button>}
-        </section>
-
-        <button type="button" className="register-submit" onClick={onBack} style={{ alignSelf: 'flex-start' }}>{t.back}</button>
-      </main>
-    </>
+    <div className="set-row">
+      <div>
+        <b>{title}</b>
+        {sub && <span>{sub}</span>}
+      </div>
+      {children}
+    </div>
   );
 }
 
-const styles = {
-  page: { maxWidth: '760px', margin: '0 auto', padding: '32px 24px', display: 'flex', flexDirection: 'column', gap: '16px' },
-  card: { background: '#f7f5ef', borderRadius: '20px', padding: '20px 24px', display: 'flex', justifyContent: 'space-between',
-    alignItems: 'center', gap: '24px', flexWrap: 'wrap' },
-  h2: { fontSize: '18px', margin: '0 0 4px' },
-  help: { margin: 0, color: '#555', fontSize: '14px', maxWidth: '420px' },
-  segment: { display: 'flex', border: '2px solid #d2d9d0', borderRadius: '999px', overflow: 'hidden', background: '#fff' },
-  segmentButton: { border: 'none', background: 'transparent', padding: '10px 18px', fontWeight: 'bold', cursor: 'pointer', color: '#555', fontSize: '15px' },
-  segmentActive: { background: '#6e42c1', color: '#fff' },
-  logout: { border: '2px solid #d2d9d0', background: '#fff', borderRadius: '999px', padding: '10px 18px', cursor: 'pointer', fontWeight: 'bold' },
-};
+export default function Settings({ settings, session, onSave, onNavigate, onLogout }) {
+  const [draft, setDraft] = useState(settings);
+  const lang = draft.language === 'it' ? 'it' : 'en';
+  const t = TEXT[lang];
+  const needsUnlock = settings.grownUpLock && !(session && session.role === 'therapist');
+  const [unlocked, setUnlocked] = useState(!needsUnlock);
+  const [holding, setHolding] = useState(false);
+  const holdTimer = useRef(null);
+  const locked = !unlocked;
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    return () => clearTimeout(holdTimer.current);
+  }, []);
+
+  const set = (key) => (value) => setDraft((d) => ({ ...d, [key]: value }));
+
+  const startHold = () => {
+    if (unlocked) return;
+    setHolding(true);
+    holdTimer.current = setTimeout(() => {
+      setUnlocked(true);
+      setHolding(false);
+    }, 3000);
+  };
+  const endHold = () => {
+    clearTimeout(holdTimer.current);
+    setHolding(false);
+  };
+
+  const who = session
+    ? session.role === 'therapist' ? t.therapist(session.name) : t.playingAs(session.nickname || session.name)
+    : null;
+
+  return (
+    <div className="kid kid-settings">
+      <KidHeader onNavigate={onNavigate} language={lang} active="settings" />
+      <main className="kid-main">
+        <div className="set-head">
+          <div>
+            <h1 className="kid-h1">{t.title}</h1>
+            <p className="kid-lead">{t.intro}</p>
+          </div>
+          {needsUnlock && (
+            <button type="button" className={`set-lock${holding ? ' is-holding' : ''}${unlocked ? ' is-open' : ''}`}
+              onPointerDown={startHold} onPointerUp={endHold} onPointerLeave={endHold}
+              onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) startHold(); }}
+              onKeyUp={endHold} aria-label={unlocked ? t.unlocked : t.hold}>
+              <span className="set-lock-icon" aria-hidden="true">{unlocked ? '🔓' : '🔒'}</span>
+              <span>
+                <b>{unlocked ? t.unlocked : t.locked}</b>
+                {!unlocked && <small>{t.hold}</small>}
+              </span>
+              <i className="set-lock-fill" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+
+        <div className="set-grid">
+          <div className="set-col">
+            <section className="kid-card set-card">
+              <h2 className="kid-h3"><i className="set-dot" style={{ background: '#3423c7' }} />{t.sound}</h2>
+              <p className="kid-muted">{t.soundSub}</p>
+              <Row title={t.language} sub={t.languageSub}>
+                <Choice label={t.language} value={draft.language} onChange={set('language')} disabled={locked}
+                  options={[['en', 'English'], ['it', 'Italiano']]} />
+              </Row>
+              <Row title={t.voice} sub={t.voiceSub}>
+                <Toggle on={draft.voice} onChange={set('voice')} label={t.voice} disabled={locked} t={t} />
+              </Row>
+              <Row title={t.speed} sub={t.speedSub}>
+                <Choice label={t.speed} value={draft.voiceSpeed} onChange={set('voiceSpeed')} disabled={locked}
+                  options={[['slow', t.slow], ['normal', t.normal]]} />
+              </Row>
+              <Row title={t.highlight} sub={t.highlightSub}>
+                <Toggle on={draft.highlightWords} onChange={set('highlightWords')} label={t.highlight} disabled={locked} t={t} />
+              </Row>
+              <Row title={t.effects} sub={t.effectsSub}>
+                <Toggle on={draft.soundEffects} onChange={set('soundEffects')} label={t.effects} disabled={locked} t={t} />
+              </Row>
+            </section>
+
+            <section className="kid-card set-card">
+              <h2 className="kid-h3"><i className="set-dot" style={{ background: '#766cff' }} />{t.calm}</h2>
+              <p className="kid-muted">{t.calmSub}</p>
+              <Row title={t.motion} sub={t.motionSub}>
+                <Toggle on={draft.reduceMotion} onChange={set('reduceMotion')} label={t.motion} disabled={locked} t={t} />
+              </Row>
+              <Row title={t.calmMode} sub={t.calmModeSub}>
+                <Toggle on={draft.calmMode} onChange={set('calmMode')} label={t.calmMode} disabled={locked} t={t} />
+              </Row>
+              <Row title={t.breaks} sub={t.breaksSub}>
+                <Choice label={t.breaks} value={draft.breakReminder} onChange={set('breakReminder')} disabled={locked}
+                  options={[['off', t.off], ['10', t.min(10)], ['20', t.min(20)]]} />
+              </Row>
+            </section>
+          </div>
+
+          <div className="set-col">
+            <section className="kid-card set-card">
+              <h2 className="kid-h3"><i className="set-dot" style={{ background: '#ff6498' }} />{t.seeing}</h2>
+              <p className="kid-muted">{t.seeingSub}</p>
+              <Row title={t.textSize}>
+                <Choice label={t.textSize} value={draft.textSize} onChange={set('textSize')} disabled={locked}
+                  options={[['s', 'A', { fontSize: 14 }], ['m', 'A', { fontSize: 18 }], ['l', 'A', { fontSize: 22 }]]} />
+              </Row>
+              <Row title={t.font} sub={t.fontSub}>
+                <Toggle on={draft.easyFont} onChange={set('easyFont')} label={t.font} disabled={locked} t={t} />
+              </Row>
+              <Row title={t.contrast} sub={t.contrastSub}>
+                <Toggle on={draft.highContrast} onChange={set('highContrast')} label={t.contrast} disabled={locked} t={t} />
+              </Row>
+              <Row title={t.colour} sub={t.colourSub}>
+                <Toggle on={draft.colourBlind} onChange={set('colourBlind')} label={t.colour} disabled={locked} t={t} />
+              </Row>
+              <div className={`set-preview ${previewClass(draft)}`}>
+                <span className="kid-kicker kid-kicker-muted">{t.preview}</span>
+                <p>{t.previewSays}<span>{t.previewQuote}</span></p>
+                <div>
+                  <span className="kid-muted">{t.reading}</span>
+                  <mark className={draft.highlightWords ? '' : 'is-off'}>{t.word}</mark>
+                </div>
+              </div>
+            </section>
+
+            <section className="kid-card set-card">
+              <h2 className="kid-h3"><i className="set-dot" style={{ background: '#b6b2ff' }} />{t.grown}</h2>
+              <p className="kid-muted">{t.grownSub}</p>
+              <Row title={t.pause} sub={t.pauseSub}>
+                <Toggle on={draft.grownUpPause} onChange={set('grownUpPause')} label={t.pause} disabled={locked} t={t} />
+              </Row>
+              <Row title={t.lock} sub={t.lockSub}>
+                <Toggle on={draft.grownUpLock} onChange={set('grownUpLock')} label={t.lock} disabled={locked} t={t} />
+              </Row>
+            </section>
+          </div>
+        </div>
+
+        <div className="set-actions">
+          {who && (
+            <span className="set-who">
+              {who} · <button type="button" className="kid-link" onClick={onLogout}>{t.logout}</button>
+            </span>
+          )}
+          <button type="button" className="kid-button-outline" disabled={locked}
+            onClick={() => setDraft({ ...DEFAULT_SETTINGS, language: draft.language })}>
+            {t.reset}
+          </button>
+          <button type="button" className="kid-button" disabled={locked} onClick={() => onSave(draft)}>
+            {t.save} <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+// The preview box shows the chosen text size, font, contrast and colours right away.
+export function previewClass(s) {
+  return [`kid-text-${s.textSize || 'm'}`, s.easyFont && 'kid-easy-font', s.highContrast && 'kid-contrast',
+    s.colourBlind && 'kid-cb'].filter(Boolean).join(' ');
+}
