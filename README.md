@@ -244,14 +244,17 @@ The story is `backend/data/stories/the_closed_door.json` (`"mode": "observer"`).
   work and stop the voice.
   1. The story: the narrator sets the scene (LLM) → Elena says her sentence (thought bubbles, Tommaso fades back).
   2. The question bar: Tommaso describes what is happening (LLM). Then the pictures unlock.
-  3. A click on a picture: it is chosen and plays its scene; at its top the narrator says "Tommaso … says:" (LLM) and
+  3. Mouse over a picture: it grows and, the first time only, Tommaso describes it in the question bar (LLM; a turn,
+     so the other pictures wait). If the mouse is on another picture when a turn ends, that one reacts then.
+     A click: the picture is chosen and plays its scene; at its top the narrator says "Tommaso … says:" (LLM) and
      Tommaso's line. The question bar does not change.
   4. **Hint**: a new clue in the question bar (LLM).
   5. **Review the answer** (Figma 854:33): the bar keeps only Tommaso, bigger, who says why it fits or not. A picture
      that doesn't fit is locked (visible, doesn't grow) and the bar goes back to its first text without reading it
      again. The right one: his congratulation (LLM); then the same button goes to the "Great job" screen.
   "Listen again" repeats turn 1 only. Every answer is saved as before.
-- **No waiting**: the LLM texts are asked in advance, one after the other (setup, question bar, the 3 pictures),
+- **No waiting**: the LLM texts are asked in advance, one after the other (setup, question bar, the 3 descriptions,
+  the 3 introductions),
   while the story is told, so each voice starts as soon as its turn comes.
 - **Text**: every sentence appears word by word while it is read aloud (`utils/narration.js`). With voices that don't
   say which word they are reading (Chrome's Google voices), the text follows their usual speed (~15 letters a second).

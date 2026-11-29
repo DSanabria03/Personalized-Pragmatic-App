@@ -68,7 +68,7 @@ function backend({ hold = [] } = {}) {
       [BASE]: STORY,
       [`${BASE}/start`]: { run_id: 7 },
       [`${BASE}/setup`]: { setup: SETUP },
-      [`${BASE}/describe`]: { description: DESCRIPTION },
+      [`${BASE}/describe`]: { description: body && body.option_id ? `Picture ${body.option_id} described.` : DESCRIPTION },
       [`${BASE}/intro`]: { intro: `Picture ${body && body.option_id}: Tommaso says:`, says: `Line ${body && body.option_id}` },
       [`${BASE}/hint`]: { hint: 'Look at her hands?' },
       [`${BASE}/review`]: body && body.child_answer === 'C'
@@ -107,6 +107,9 @@ const cards = (page) => [...page.querySelectorAll('.ex-card')];
 const hover = (el) => act(async () => {
   el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }));
 });
+const leave = (el) => act(async () => {
+  el.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+});
 const press = (el) => act(async () => { el.click(); });
 const locked = (page) => ({
   hint: page.querySelector('.ex-hint').disabled,
@@ -125,6 +128,7 @@ async function expectPicturesDontReact(page, i = 1) {
   const before = cards(page).map((c) => c.className);
   await hover(cards(page)[i]);
   await press(cards(page)[i]);
+  await leave(cards(page)[i]); // the mouse goes away again (a picture under the mouse reacts when the turn ends)
   expect(cards(page).map((c) => c.className)).toEqual(before);
 }
 
@@ -169,6 +173,7 @@ describe('the opening: story, then the question bar', () => {
 
     await hover(cards(page)[1]);
     expect(cards(page)[1].classList.contains('big')).toBe(true); // now the pictures react
+    await say('Picture B described.');
   });
 
   it('the text follows the voice word by word, also with voices that don\'t say which word they read', async () => {
@@ -177,7 +182,7 @@ describe('the opening: story, then the question bar', () => {
     const shown = () => textOf(page.querySelector('.ex-setup'));
     expect(shown()).toBe(''); // nothing before the voice starts
     await start(setup);
-    await settle(900); // no word events: after 0.6 s the text follows the usual speed of the voice
+    await settle(600); // no word events: after 0.15 s the text follows the usual speed of the voice
     expect(shown().length).toBeGreaterThan(0);
     expect(shown().length).toBeLessThan(SETUP.length);
     await act(async () => { setup.onboundary({ charIndex: SETUP.indexOf('her') }); }); // real word events win
@@ -203,8 +208,8 @@ describe('the opening: story, then the question bar', () => {
     const { calls } = await open();
     await settle(20);
     const llm = calls.map((c) => c.path.replace(`${BASE}/`, '') + (c.body?.option_id ? `-${c.body.option_id}` : ''))
-      .filter((p) => ['setup', 'describe', 'intro-A', 'intro-B', 'intro-C'].includes(p));
-    expect(llm).toEqual(['setup', 'describe', 'intro-A', 'intro-B', 'intro-C']);
+      .filter((p) => /^(setup|describe|intro)/.test(p));
+    expect(llm).toEqual(['setup', 'describe', 'describe-A', 'describe-B', 'describe-C', 'intro-A', 'intro-B', 'intro-C']);
     expect(utterances.map((u) => u.text)).toEqual([SETUP]); // nothing else is said yet
   });
 
@@ -245,12 +250,78 @@ describe('choosing a picture', () => {
     await say('"Line A"');
     await hover(cards(page)[2]);
     expect(cards(page)[0].classList.contains('selected')).toBe(false);
+    await say('Picture C described.');
     await press(cards(page)[2]);
     await say('Picture C');
     await say('"Line C"');
     expect(textOf(cards(page)[0].querySelector('.ex-cardbar'))).toBe('');
     expect(cards(page)[2].classList.contains('selected')).toBe(true);
   });
+});
+
+describe('mouse over a picture', () => {
+  it('Tommaso describes it in the question bar, once; everything is locked while he talks', async () => {
+    const { page, calls } = await openReady();
+    await hover(cards(page)[2]);
+    expect(cards(page)[2].classList.contains('big')).toBe(true);
+    expect(locked(page)).toEqual(ALL_LOCKED);
+    const words = await voiceFor('Picture C described.');
+    expect(words.pitch).toBeLessThan(1); // Tommaso's voice
+    expect(talking(page)).toBe(false);
+    await start(words);
+    expect(talking(page)).toBe(true);
+    await hover(cards(page)[0]); // the other pictures don't react meanwhile
+    await press(cards(page)[0]);
+    await leave(cards(page)[0]);
+    expect(cards(page)[2].classList.contains('big')).toBe(true);
+    expect(cards(page)[0].className).toBe('ex-card');
+    await end(words);
+    expect(talking(page)).toBe(false);
+    expect(bar(page)).toBe('Picture C described.');
+    expect(locked(page)).toEqual(ALL_FREE);
+
+    await hover(cards(page)[0]); // another picture: described too
+    await say('Picture A described.');
+    await hover(cards(page)[2]); // already described: it only grows, the bar keeps the last text
+    await settle(20);
+    expect(cards(page)[2].classList.contains('big')).toBe(true);
+    expect(locked(page)).toEqual(ALL_FREE);
+    expect(bar(page)).toBe('Picture A described.');
+    expect(utterances.filter((u) => u.text === 'Picture C described.')).toHaveLength(1);
+    expect(calls.filter((c) => c.path === `${BASE}/describe` && c.body.option_id === 'C')).toHaveLength(1);
+
+    await press(cards(page)[2]); // and can be chosen at once
+    expect(cards(page)[2].classList.contains('selected')).toBe(true);
+  });
+
+  it('the picture under the mouse when a turn ends reacts then', async () => {
+    const { page } = await openReady();
+    await hover(cards(page)[2]);
+    const words = await voiceFor('Picture C described.');
+    await hover(cards(page)[0]); // the mouse moves on while Tommaso is talking: nothing happens yet
+    expect(cards(page)[2].classList.contains('big')).toBe(true);
+    await start(words);
+    await end(words);
+    await settle(20);
+    expect(cards(page)[0].classList.contains('big')).toBe(true); // now it grows and is described
+    await say('Picture A described.');
+    expect(bar(page)).toBe('Picture A described.');
+  });
+
+  it('a picture that did not fit is not described (it does not react at all)', async () => {
+    const { page } = await openReady();
+    await press(cards(page)[1]);
+    await say('Picture B');
+    await say('"Line B"');
+    await press(page.querySelector('.ex-next'));
+    await settle(1000);
+    await say('Not yet.');
+    await settle(3500);
+    await hover(cards(page)[1]);
+    await settle(20);
+    expect(utterances.some((u) => u.text === 'Picture B described.')).toBe(false);
+    expect(locked(page)).toEqual(ALL_FREE);
+  }, 15000);
 });
 
 describe('Hint', () => {

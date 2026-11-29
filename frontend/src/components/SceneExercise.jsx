@@ -16,15 +16,17 @@ import '../styles/SceneExercise.css';
 //      While Elena speaks the thought bubbles pop up and Tommaso fades back. "Listen again" plays it again.
 //   2. The question bar: Tommaso (the face; his mouth moves only while his voice is playing) describes what is
 //      happening (LLM, POST /describe). Turns 1 and 2 run one after the other when the screen opens.
-//   3. Then the pictures can be chosen. Mouse over a picture: it grows. Click: it is chosen and plays its scene,
-//      and at its top the narrator says "Tommaso ... says:" (LLM, POST /intro) and Tommaso's line.
+//   3. Then the pictures can be chosen. Mouse over a picture: it grows and, the first time only, Tommaso describes in
+//      the question bar what happens in it (LLM, POST /describe with option_id; a turn: locked until he is done).
+//      Click: it is chosen and plays its scene, and at its top the narrator says "Tommaso ... says:" (LLM,
+//      POST /intro) and Tommaso's line.
 //   4. Hint: Tommaso gives a new clue in the question bar (LLM, POST /hint).
 //   5. "Review the answer" (Figma 854:33): the question bar keeps only Tommaso, bigger, who says why it fits or not
 //      (POST /review, the answer is saved). A picture that doesn't fit is locked (visible, but it doesn't grow) and the
 //      question bar goes back to its first text, without reading it again. The right one gets his congratulation
 //      (LLM); then the same button goes to the end of the story (POST /finish -> onFinished).
-// The LLM texts are asked in advance, one after the other (setup, the question bar, the 3 pictures), while the story
-// is being told, so each voice can start as soon as its turn comes.
+// The LLM texts are asked in advance, one after the other (setup, the question bar, the 3 descriptions, the 3
+// introductions), while the story is being told, so each voice can start as soon as its turn comes.
 // Every text appears word by word while it is read aloud (utils/narration.js). The characters are animated with
 // GSAP (utils/exerciseRig.js, drawings in data/closedDoorArt.js); Settings "Reduce motion" keeps them still.
 //
@@ -137,7 +139,7 @@ export default function SceneExercise({
   // what the async steps read (always the current value)
   const st = useRef({
     busy: true, turn: false, solved: false, selected: null, disabled: [], chosen: -1, attempt: 1,
-    cache: {}, hints: [], results: {},
+    cache: {}, hints: [], results: {}, described: new Set(), pointer: null, // pointer: the picture under the mouse
   });
 
   const scene = story ? story.scenes[sceneIndex] : null;
@@ -233,6 +235,8 @@ export default function SceneExercise({
     return {
       setup: () => ask('setup', 'setup', base, (d) => d.setup, theScene.situation),
       describe: () => ask('describe', 'describe', base, (d) => d.description, theScene.situation),
+      picture: (option) => ask(`picture-${option.id}`, 'describe', { ...base, option_id: option.id },
+        (d) => d.description, option.preview || option.text),
       intro: (option) => ask(`intro-${option.id}`, 'intro', { ...base, option_id: option.id }, (d) => d, null),
     };
   }, [ask, lang]);
@@ -240,8 +244,8 @@ export default function SceneExercise({
   // One after the other, in the order they are needed (Ollama answers one request at a time).
   const askInAdvance = useCallback((theScene) => {
     const get = texts(theScene);
-    theScene.options.reduce((chain, option) => chain.then(() => get.intro(option)),
-      get.setup().then(get.describe));
+    const steps = [...theScene.options.map((o) => () => get.picture(o)), ...theScene.options.map((o) => () => get.intro(o))];
+    steps.reduce((chain, step) => chain.then(step), get.setup().then(get.describe));
   }, [texts]);
 
   // ---------- turn 1: the story at the top ----------
@@ -311,12 +315,28 @@ export default function SceneExercise({
   // One picture big at a time; another picture under the mouse stops the chosen one's scene.
   const setBig = (i) => {
     const s = st.current;
-    if (s.busy || s.solved || s.disabled.includes(i)) return;
+    if (s.busy || s.solved || s.disabled.includes(i)) return false;
     if (s.selected !== null && s.selected !== i) {
       if (rig.current) rig.current.cards[s.selected].stop();
       setSelected(null);
     }
     setBigState(i);
+    return true;
+  };
+
+  // Mouse over a picture (or keyboard focus): it grows, and the first time Tommaso describes it in the question bar.
+  // A turn: until he is done the picture stays big and nothing else reacts.
+  const hoverCard = (i) => {
+    const s = st.current;
+    if (!setBig(i) || s.described.has(i)) return;
+    s.described.add(i);
+    const option = options[i];
+    runTurn(() => play('avatar', async (run) => {
+      run.wait('describe');
+      const text = await texts(scene).picture(option);
+      if (run.aborted) return;
+      await run.say('describe', text, 'male');
+    }));
   };
 
   // Click: the picture is chosen, plays its scene, and the narrator and Tommaso speak at its top.
@@ -372,6 +392,16 @@ export default function SceneExercise({
       if (await run.say('describe', text, 'male')) s.hints = [...s.hints, text];
     }));
   };
+
+  // When a turn ends with the mouse already on a picture, that picture reacts now (it gets no new "mouse enter").
+  const hoverRef = useRef(hoverCard);
+  useEffect(() => {
+    hoverRef.current = hoverCard;
+  });
+  useEffect(() => {
+    const { pointer } = st.current;
+    if (!busy && pointer !== null) hoverRef.current(pointer);
+  }, [busy]);
 
   const listenAgain = () => {
     if (st.current.busy) return;
@@ -442,7 +472,7 @@ export default function SceneExercise({
     const s = st.current;
     if (sceneIndex + 1 < story.scenes.length) {
       const nextScene = story.scenes[sceneIndex + 1];
-      Object.assign(s, { chosen: -1, attempt: 1, cache: {}, hints: [], disabled: [], solved: false });
+      Object.assign(s, { chosen: -1, attempt: 1, cache: {}, hints: [], disabled: [], solved: false, described: new Set() });
       setSelected(null);
       setDisabled([]);
       setBigState(0);
@@ -566,8 +596,9 @@ export default function SceneExercise({
                 <div key={option.id} ref={(el) => { cardRefs.current[i] = el; }} className={cls}
                   tabIndex={active ? 0 : -1} role="button" aria-pressed={selected === i}
                   aria-disabled={!active || undefined} aria-label={t.cards[i] || option.text}
-                  onMouseEnter={() => setBig(i)}
-                  onFocus={() => setBig(i)}
+                  onMouseEnter={() => { st.current.pointer = i; hoverCard(i); }}
+                  onMouseLeave={() => { if (st.current.pointer === i) st.current.pointer = null; }}
+                  onFocus={() => hoverCard(i)}
                   onClick={() => pickCard(i)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {

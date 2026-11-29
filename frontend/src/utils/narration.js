@@ -27,7 +27,7 @@ const WORD_MS = 330; // reading speed without voice (as in the prototype)
 // Voices that don't say which word they are reading (e.g. Chrome's Google voices): the text follows the speaking
 // speed measured with them, about 15 letters a second, from the moment the voice starts.
 const CHAR_MS = 66;
-const NO_WORDS_AFTER_MS = 600;
+const NO_WORDS_AFTER_MS = 150; // real word events, when the voice has them, take over as soon as they arrive
 const countWords = (text) => text.split(/\s+/).filter(Boolean).length;
 
 export function useNarration({ language = 'en', voice = true, slow = false } = {}) {
