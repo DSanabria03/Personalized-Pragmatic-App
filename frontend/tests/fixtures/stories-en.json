@@ -1,0 +1,52 @@
+{
+ "stories": [
+  {
+   "id": "the_closed_door",
+   "category": "hidden_requests",
+   "title": "The closed door",
+   "setting": "In the school hallway",
+   "exercises": [
+    {
+     "id": "boxes_at_the_door",
+     "speaker": "Elena",
+     "situation": "Elena arrives in front of the closed door with a stack of boxes. She can't lower the handle. Tommaso is drawing next to her.",
+     "quote": "Ugh, with all these boxes in my hands, I just can't open the door!",
+     "question": "Which picture shows what is going to happen?",
+     "hidden_meaning": "Elena is asking for help: please open the door for me."
+    }
+   ]
+  },
+  {
+   "id": "the_secret_message",
+   "category": "hidden_requests",
+   "title": "The secret message",
+   "setting": "At the restaurant",
+   "exercises": [
+    {
+     "id": "ready_to_order",
+     "speaker": "Mike",
+     "situation": "Mike and his friend have been sitting at their table, reading the menu for a long time.",
+     "quote": "We've been looking at the menu for quite a while.",
+     "question": "Which picture shows the right action?",
+     "hidden_meaning": "Mike is really saying: we have chosen, please come and take our order."
+    },
+    {
+     "id": "spilled_water",
+     "speaker": "Tom",
+     "situation": "Tom reaches for the bread and knocks over his glass. Water runs all over the table.",
+     "quote": "Oh no, I spilled water all over the table!",
+     "question": "Which picture shows the right action?",
+     "hidden_meaning": "Tom is really asking for help: please help me clean the table."
+    },
+    {
+     "id": "waiting_for_the_bill",
+     "speaker": "Jim",
+     "situation": "Jim and his friends have finished eating. Their plates are empty and they have their coats ready.",
+     "quote": "I wonder how much longer we'll have to wait here.",
+     "question": "Which picture shows the right action?",
+     "hidden_meaning": "Jim is really saying: we are finished, please bring us the bill."
+    }
+   ]
+  }
+ ]
+}

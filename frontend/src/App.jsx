@@ -21,6 +21,7 @@ import TherapistLogin from './components/Login';
 import TherapistRegister from './components/TherapistRegister';
 import { getPip } from './data/pips';
 import { PLAYABLE } from './data/stories';
+import { LanguageContext, toLanguage } from './utils/i18n';
 
 // The child's way through a story: Play -> "Let's play" (StoryPicker, all stories) -> welcome (Pip says hello,
 // StoryWelcome) -> the story (SceneExercise) -> the end (StoryEnd). Stories that can be played are the ones with
@@ -169,7 +170,14 @@ export default function App() {
   // What the therapist's pages share.
   const therapistPage = { session, onNavigate, onLogout: logout, onOpenChild: (id) => go('child', id) };
 
+  // The language chosen in Settings, for every screen (see utils/i18n.js) and for the page itself.
+  const language = toLanguage(settings.language);
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
   return (
+    <LanguageContext.Provider value={language}>
     <div className={appClass}>
       {shown === 'home' && <Home onNavigate={onNavigate} />}
       {shown === 'login' && <TherapistLogin onNavigate={onNavigate} onLogin={(d) => login(d)} />}
@@ -256,5 +264,6 @@ export default function App() {
         </div>
       )}
     </div>
+    </LanguageContext.Provider>
   );
 }

@@ -1,5 +1,6 @@
 import explorersSvg from '../assets/home/explorers.svg?raw';
 import { rigIllustration } from '../utils/rigIllustration';
+import { useText } from '../utils/i18n';
 
 const HEAD = [26, 24, 25, 29, 62, 63, 64, 65, 66, 67];
 const ARMS = [36, 16, 42, 45, 46, 47, 48, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60];
@@ -28,12 +29,19 @@ const MARKUP = rigIllustration(explorersSvg, [
   },
 ]);
 
+// What a screen reader says about the drawing.
+const LABEL = {
+  en: 'Two explorers looking through a telescope and binoculars',
+  it: 'Due esploratori che guardano con un cannocchiale e un binocolo',
+};
+
 export default function ExplorersIllustration() {
+  const label = useText(LABEL);
   return (
     <div
       className="home-explorers home-illustration"
       role="img"
-      aria-label="Two explorers looking through a telescope and binoculars"
+      aria-label={label}
       dangerouslySetInnerHTML={MARKUP}
     />
   );

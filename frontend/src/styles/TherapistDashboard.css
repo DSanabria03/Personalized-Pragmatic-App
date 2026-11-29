@@ -38,18 +38,33 @@
   font-size: calc(var(--u) * 15);
 }
 
-.ov-range {
+.ov-range-box {
   position: absolute;
   top: calc(var(--u) * 26);
   right: 0;
+  z-index: 5;
+}
+
+.ov-range {
+  position: relative;
+  display: block;
   width: calc(var(--u) * 278);
   height: calc(var(--u) * 46);
+  padding: 0;
   border: 1px solid #cec8ea;
   border-radius: calc(var(--u) * 23);
   background: #fff;
+  color: inherit;
+  font: inherit;
   font-size: calc(var(--u) * 14);
   font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
+
+.ov-range:hover, .ov-range.is-open { border-color: #3423c7; }
+.ov-range:focus-visible { outline: 2px solid #3423c7; outline-offset: 2px; }
 
 .ov-range span {
   position: absolute;
@@ -63,7 +78,49 @@
   top: calc(var(--u) * 13);
   width: calc(var(--u) * 18);
   height: calc(var(--u) * 18);
+  transition: transform 0.2s;
 }
+
+.ov-range.is-open img { transform: rotate(180deg); }
+
+/* The list of weeks under the date range (not in the Figma: same card style as the page) */
+.ov-range-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: calc(var(--u) * 278);
+  max-height: calc(var(--u) * 360);
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid #cec8ea;
+  border-radius: calc(var(--u) * 18);
+  background: #fff;
+  box-shadow: 0 16px 32px -18px rgba(52, 35, 199, 0.45);
+}
+
+.ov-range-menu button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: #2b272b;
+  font: inherit;
+  font-size: calc(var(--u) * 14);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ov-range-menu button small { color: #625b78; font-size: calc(var(--u) * 12); }
+.ov-range-menu button:hover, .ov-range-menu button:focus-visible { background: #f4f2ff; outline: none; }
+.ov-range-menu button.is-selected { background: #e8e6fe; color: #3423c7; font-weight: 600; }
 
 /* ---------- Practice at a glance ---------- */
 .ov-stats {

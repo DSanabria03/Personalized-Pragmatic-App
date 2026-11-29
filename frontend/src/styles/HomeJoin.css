@@ -29,7 +29,7 @@
   width: calc(var(--u) * 1703);
   color: #e8e6fe;
   font-family: 'Gasoek One', sans-serif;
-  font-size: calc(var(--u) * 230);
+  font-size: calc(var(--u) * 230 * var(--title-scale, 1));
   font-weight: 400;
   line-height: 0.9;
   text-align: center;

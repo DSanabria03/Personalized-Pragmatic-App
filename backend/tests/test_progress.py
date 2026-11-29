@@ -178,6 +178,30 @@ def test_overview_of_this_week(therapist):
     assert (rows[carl["id"]]["first_try_rate"], rows[carl["id"]]["last_active"]) == (None, None)
 
 
+def test_overview_of_a_past_week(therapist):
+    from datetime import date
+    dan = make_child(therapist["id"], "dan")
+    bea = make_child(therapist["id"], "Bea")
+    add_run(dan["id"], "2026-11-22 23:20:00", "2026-11-22 23:30:00")       # Monday 23 in Italy: this week
+    add_run(dan["id"], "2026-11-20 10:00:00", "2026-11-20 10:05:00")       # Friday 20: last week
+    add_attempt(dan["id"], "2026-11-20 10:02:00")
+    add_run(bea["id"], "2026-11-18 10:00:00", "2026-11-18 10:15:00")       # Wednesday 18: last week
+    add_attempt(bea["id"], "2026-11-18 10:02:00")
+
+    o = progress.therapist_overview(therapist["id"], date(2026, 11, 18))     # any day of the week works
+
+    assert (o["week_start"], o["this_week_start"]) == ("2026-11-16", MONDAY)
+    assert (o["children_active_week"], o["activities_week"], o["practice_minutes_week"]) == (2, 2, 20)
+    assert o["activities_per_day"] == [0, 0, 1, 0, 1, 0, 0]
+    rows = {c["id"]: c for c in o["children"]}
+    assert (rows[dan["id"]]["activities_week"], rows[dan["id"]]["practice_days_week"]) == (1, 1)
+
+
+def test_a_week_in_the_future_is_this_week(therapist):
+    from datetime import date
+    assert progress.therapist_overview(therapist["id"], date(2027, 1, 1))["week_start"] == MONDAY
+
+
 def test_child_detail_is_only_for_their_therapist(child):
     other_therapist = make_therapist("luca@littlesteps.it")["therapist"]
     assert progress.child_detail(other_therapist["id"], child["id"]) is None
@@ -200,10 +224,18 @@ def test_child_detail(therapist, child):
     assert d["child"]["id"] == child["id"]
     assert d["week"] == {"start": MONDAY, "activities": 1, "practice_minutes": 10, "practice_days": 1}
     assert d["last_active"] == "2026-11-22 23:24:00"
-    assert d["categories"] == [{"category": "hidden_requests", "done": 2, "total": 3}]
+    # hidden_requests: the 3 tables of the restaurant + the closed door
+    assert d["categories"] == [{"category": "hidden_requests", "done": 2, "total": 4}]
     scenes = {s["scene_id"]: s for s in d["scenes"]}
     assert scenes["ready_to_order"] == {"scene_id": "ready_to_order", "times_played": 2, "tries": 3, "first_try": 1,
                                         "first_try_rate": 50}
     assert scenes["waiting_for_the_bill"]["first_try_rate"] is None          # no first try recorded
     assert [a["created_at"] for a in d["recent_attempts"]][0] == "2026-11-22 23:24:00"   # newest first
     assert len(d["runs"]) == 2
+
+
+def test_child_detail_badges_in_the_therapists_language(therapist, child):
+    english = progress.child_detail(therapist["id"], child["id"])["progress"]["badges"][0]
+    italian = progress.child_detail(therapist["id"], child["id"], "it")["progress"]["badges"][0]
+    assert (english["title"], italian["title"]) == ("First steps", "Primi passi")
+    assert progress.child_detail(therapist["id"], child["id"], "fr")["progress"]["badges"][0] == english

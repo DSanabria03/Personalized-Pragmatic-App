@@ -262,8 +262,21 @@ def _story_scenes() -> dict[str, dict]:
     return stories
 
 
-def therapist_overview(therapist_id: int) -> dict:
-    monday = _monday().isoformat()
+def week_monday(week: date | None = None) -> date:
+    """The Monday of the week that contains "week" (this week if None). Weeks in the future become this week."""
+    this_monday = _monday()
+    if week is None:
+        return this_monday
+    return min(week - timedelta(days=week.weekday()), this_monday)
+
+
+def therapist_overview(therapist_id: int, week: date | None = None) -> dict:
+    """The therapist's Overview for one week (Monday to Sunday; this week if "week" is None)."""
+    start = week_monday(week)
+    monday, next_monday = start.isoformat(), (start + timedelta(days=7)).isoformat()
+
+    def in_week(day: str) -> bool:      # days are "YYYY-MM-DD" strings
+        return monday <= day < next_monday
     with db() as con:
         children = con.execute("SELECT * FROM children WHERE therapist_id = ? ORDER BY id", (therapist_id,)).fetchall()
         history = {c["id"]: (_finished_runs(con, c["id"]), _attempts_of(con, c["id"])) for c in children}
@@ -272,11 +285,11 @@ def therapist_overview(therapist_id: int) -> dict:
     for c in children:
         runs, attempts = history[c["id"]]
         m = _measures(runs, attempts)
-        runs_week = [r for r in runs if _day(r["finished_at"]) >= monday]
+        runs_week = [r for r in runs if in_week(_day(r["finished_at"]))]
         for r in runs_week:
             per_day[_parse(r["finished_at"]).weekday()] += 1
             week_minutes += _run_minutes(r)
-        if runs_week or any(d >= monday for d in m["days"]):
+        if runs_week or any(in_week(d) for d in m["days"]):
             active_ids.add(c["id"])
         week_runs += len(runs_week)
         first = sum(r["scenes_first_try"] for r in runs)
@@ -285,7 +298,7 @@ def therapist_overview(therapist_id: int) -> dict:
         rows.append({
             "id": c["id"], "name": c["name"], "age": c["age"], "code": c["code"], **_plan(c),
             "stories_completed": m["stories_completed"], "activities_week": len(runs_week),
-            "practice_days_week": sum(1 for d in m["days"] if d >= monday),
+            "practice_days_week": sum(1 for d in m["days"] if in_week(d)),
             "secret_messages": m["secret_messages"],
             "first_try_rate": round(100 * first / total) if total else None,
             "level": m["xp"] // XP_PER_LEVEL + 1,
@@ -293,7 +306,8 @@ def therapist_overview(therapist_id: int) -> dict:
             "last_active": last,
         })
     return {
-        "week_start": monday,                   # this week (Monday), the one all the "this week" numbers are about
+        "week_start": monday,                   # the week (Monday) all the "_week" numbers are about
+        "this_week_start": _monday().isoformat(),   # this week's Monday, for the week picker
         "children_registered": len(children),
         "children_active_week": len(active_ids),
         "activities_week": week_runs,
@@ -303,7 +317,7 @@ def therapist_overview(therapist_id: int) -> dict:
     }
 
 
-def child_detail(therapist_id: int, child_id: int) -> dict | None:
+def child_detail(therapist_id: int, child_id: int, language: str = "en") -> dict | None:
     with db() as con:
         child = con.execute("SELECT * FROM children WHERE id = ? AND therapist_id = ?", (child_id, therapist_id)).fetchone()
         if not child:
@@ -343,7 +357,7 @@ def child_detail(therapist_id: int, child_id: int) -> dict | None:
     return {
         "child": {"id": child["id"], "name": child["name"], "age": child["age"], "code": child["code"],
                   "created_at": child["created_at"], **_plan(child)},
-        "progress": child_progress(child_id),
+        "progress": child_progress(child_id, language),      # badges in the therapist's language
         "week": week,
         "last_active": max((a["created_at"] for a in attempts), default=None),
         "categories": list(categories.values()),

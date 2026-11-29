@@ -2,6 +2,8 @@
 // box: [left, top, width, height] in Figma pixels, measured from the top-left corner of the grid
 // (the grid is 1361 x 1652 in the design). Pictures are in public/resources/play/.
 // Only stories with "ready: true" can be played; the others say "Coming soon".
+// The pictures are only the drawing (transparent): the tile's colour is "color". "art": [top, height] in Figma
+// pixels when the drawing doesn't fill the whole tile (it starts lower down).
 export const GRID = { width: 1361, height: 1652 };
 
 export const STORIES = [
@@ -9,7 +11,7 @@ export const STORIES = [
     tile: 'readers', box: [770, 0, 588, 350], color: '#ff499b', category: 'hidden_requests',
   },
   {
-    tile: 'plane', box: [770, 353, 313, 307], color: '#766cff', category: 'metaphors',
+    tile: 'plane', box: [770, 353, 313, 307], color: '#766cff', art: [16, 291], category: 'metaphors',
   },
   {
     tile: 'sitting', box: [1086, 353, 272, 307], color: '#3423c7', category: 'truth_and_lies',
@@ -18,13 +20,13 @@ export const STORIES = [
     tile: 'fork', box: [0, 663, 397, 326], color: '#edeeef', category: 'hidden_requests',
   },
   {
-    tile: 'magnifier', box: [400, 663, 961, 326], color: '#79e7ff', category: 'truth_and_lies',
+    tile: 'magnifier', box: [400, 663, 961, 326], color: '#c6f2fb', category: 'truth_and_lies',
   },
   {
     tile: 'puzzle', box: [0, 992, 753, 350], color: '#766cff', category: 'metonymies',
   },
   {
-    tile: 'lab', box: [756, 992, 605, 660], color: '#3423c7', category: 'metaphors',
+    tile: 'lab', box: [756, 992, 605, 660], color: '#3423c7', art: [139, 521], category: 'metaphors',
   },
   {
     tile: 'closed_door', box: [0, 1345, 313, 307], color: '#ff499b', category: 'hidden_requests',

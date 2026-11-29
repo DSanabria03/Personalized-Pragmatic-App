@@ -2,22 +2,37 @@ import { useEffect, useState } from 'react';
 import HomeScreen from './HomeScreen';
 import InvestigatorsIllustration from './InvestigatorsIllustration';
 import { useRevealOnce } from '../utils/useRevealOnce';
+import { useLanguage } from '../utils/i18n';
 import { useTypewriter } from '../utils/useTypewriter';
 import '../styles/HomeStory.css';
 
 const ASSETS = '/resources/home/story';
 
 // Same line breaks as the design
-const LINES = [
-  'Unlock the real meaning behind every day ',
-  'moments through interactive clues and stories. ',
-  'Remember, every message as an hidden key !',
-];
-const LENGTH = LINES.join('').length;
+const QUOTE = {
+  en: {
+    label: 'What Pip is about',
+    lines: [
+      'Unlock the real meaning behind every day ',
+      'moments through interactive clues and stories. ',
+      'Remember, every message as an hidden key !',
+    ],
+  },
+  it: {
+    label: 'Di cosa parla Pip',
+    lines: [
+      'Scopri il vero significato dei momenti ',
+      'di ogni giorno con indizi e storie interattive. ',
+      'Ricorda, ogni messaggio ha una chiave nascosta!',
+    ],
+  },
+};
 
 // Second screen of Home: what Pip is about.
 // When the whole quote is on screen the opening mark appears, the text types itself and then the closing mark appears.
 export default function HomeStory() {
+  const { label, lines: LINES } = QUOTE[useLanguage()];
+  const LENGTH = LINES.join('').length;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const [textRef, started] = useRevealOnce(0.9);
   const typed = useTypewriter(LENGTH, started && !reduceMotion);
@@ -54,7 +69,7 @@ export default function HomeStory() {
   ));
 
   return (
-    <HomeScreen className="story-screen" label="What Pip is about">
+    <HomeScreen className="story-screen" label={label}>
       <div className="story-wall" />
       <img className="story-floor" src={`${ASSETS}/floor-line.svg`} alt="" />
 

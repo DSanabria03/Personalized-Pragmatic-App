@@ -1,0 +1,230 @@
+{
+ "child": {
+  "id": 1,
+  "name": "Dan",
+  "age": "8",
+  "code": "PIP001",
+  "created_at": "2026-11-29 11:11:28",
+  "pip": "",
+  "support_level": "Guided",
+  "weekly_goal": 3
+ },
+ "progress": {
+  "xp": 160,
+  "level": 2,
+  "xp_in_level": 60,
+  "xp_per_level": 100,
+  "stories_completed": 4,
+  "secret_messages": 12,
+  "active_days": 4,
+  "practice_minutes": 57,
+  "week": [
+   {
+    "date": "2026-11-23",
+    "weekday": 0,
+    "day": 23,
+    "active": false,
+    "today": false
+   },
+   {
+    "date": "2026-11-24",
+    "weekday": 1,
+    "day": 24,
+    "active": true,
+    "today": false
+   },
+   {
+    "date": "2026-11-25",
+    "weekday": 2,
+    "day": 25,
+    "active": false,
+    "today": false
+   },
+   {
+    "date": "2026-11-26",
+    "weekday": 3,
+    "day": 26,
+    "active": false,
+    "today": false
+   },
+   {
+    "date": "2026-11-27",
+    "weekday": 4,
+    "day": 27,
+    "active": false,
+    "today": false
+   },
+   {
+    "date": "2026-11-28",
+    "weekday": 5,
+    "day": 28,
+    "active": false,
+    "today": false
+   },
+   {
+    "date": "2026-11-29",
+    "weekday": 6,
+    "day": 29,
+    "active": false,
+    "today": true
+   }
+  ],
+  "streak_days": 0,
+  "badges": [
+   {
+    "id": "first_steps",
+    "title": "First steps",
+    "description": "Complete your first adventure.",
+    "progress": 1,
+    "target": 1,
+    "earned": true
+   },
+   {
+    "id": "secret_seeker",
+    "title": "Secret-message seeker",
+    "description": "Discover 9 secret messages.",
+    "progress": 9,
+    "target": 9,
+    "earned": true
+   },
+   {
+    "id": "sharp_ears",
+    "title": "Sharp ears",
+    "description": "Find every secret message of a story on the first try.",
+    "progress": 0,
+    "target": 1,
+    "earned": false
+   },
+   {
+    "id": "every_day",
+    "title": "Little steps every day",
+    "description": "Play on 3 different days.",
+    "progress": 3,
+    "target": 3,
+    "earned": true
+   }
+  ],
+  "secrets": [
+   {
+    "story_id": "the_secret_message",
+    "scene_id": "ready_to_order",
+    "category": "hidden_requests",
+    "story_title": "The secret message",
+    "quote": "We've been looking at the menu for quite a while.",
+    "meaning": "Mike is really saying: we have chosen, please come and take our order.",
+    "how": "first_try",
+    "found_at": "2026-11-24 10:00:00"
+   }
+  ],
+  "secrets_total": {
+   "hidden_requests": 4
+  }
+ },
+ "week": {
+  "start": "2026-11-23",
+  "activities": 1,
+  "practice_minutes": 12,
+  "practice_days": 1
+ },
+ "last_active": "2026-11-24 10:00:00",
+ "categories": [
+  {
+   "category": "hidden_requests",
+   "done": 1,
+   "total": 4
+  }
+ ],
+ "runs": [
+  {
+   "story_id": "the_secret_message",
+   "language": "en",
+   "finished_at": "2026-11-11 09:15:00",
+   "tables": 3,
+   "first_try": 2,
+   "solved": 3,
+   "attempts": 4,
+   "xp": 40
+  },
+  {
+   "story_id": "the_secret_message",
+   "language": "en",
+   "finished_at": "2026-11-19 16:10:00",
+   "tables": 3,
+   "first_try": 2,
+   "solved": 3,
+   "attempts": 4,
+   "xp": 40
+  },
+  {
+   "story_id": "the_secret_message",
+   "language": "en",
+   "finished_at": "2026-11-17 10:20:00",
+   "tables": 3,
+   "first_try": 2,
+   "solved": 3,
+   "attempts": 4,
+   "xp": 40
+  },
+  {
+   "story_id": "the_secret_message",
+   "language": "en",
+   "finished_at": "2026-11-24 10:12:00",
+   "tables": 3,
+   "first_try": 2,
+   "solved": 3,
+   "attempts": 4,
+   "xp": 40
+  }
+ ],
+ "scenes": [
+  {
+   "scene_id": "ready_to_order",
+   "times_played": 4,
+   "tries": 4,
+   "first_try": 4,
+   "first_try_rate": 100
+  }
+ ],
+ "recent_attempts": [
+  {
+   "scene_id": "ready_to_order",
+   "choice": "C",
+   "is_correct": 1,
+   "attempt_number": 1,
+   "outcome": "correct",
+   "pip_said": "",
+   "language": "en",
+   "created_at": "2026-11-11 09:00:00"
+  },
+  {
+   "scene_id": "ready_to_order",
+   "choice": "C",
+   "is_correct": 1,
+   "attempt_number": 1,
+   "outcome": "correct",
+   "pip_said": "",
+   "language": "en",
+   "created_at": "2026-11-19 16:00:00"
+  },
+  {
+   "scene_id": "ready_to_order",
+   "choice": "C",
+   "is_correct": 1,
+   "attempt_number": 1,
+   "outcome": "correct",
+   "pip_said": "",
+   "language": "en",
+   "created_at": "2026-11-17 10:00:00"
+  },
+  {
+   "scene_id": "ready_to_order",
+   "choice": "C",
+   "is_correct": 1,
+   "attempt_number": 1,
+   "outcome": "correct",
+   "pip_said": "",
+   "language": "en",
+   "created_at": "2026-11-24 10:00:00"
+  }
+ ]
+}

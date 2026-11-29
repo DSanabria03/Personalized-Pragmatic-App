@@ -15,7 +15,7 @@ Child only:
     PUT   /api/me/profile            nickname + chosen Pip ("Choose your Pip")
 
 Therapist only:
-    GET   /api/children              all my children with their statistics (dashboard)
+    GET   /api/children[?week=day]   all my children with their statistics (dashboard)
     POST  /api/children              add a child -> 201, with their login code
     GET   /api/children/{id}         one child's statistics in detail
     PATCH /api/children/{id}         support level and/or weekly goal ("Edit profile")
@@ -24,6 +24,7 @@ Therapist only:
 Problems the user should see (AccountError in services/accounts.py) are turned into HTTP errors in main.py.
 """
 
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path
@@ -117,8 +118,9 @@ def update_profile(body: ChildProfile, child: CurrentChild):
 
 # ---------------------------------------------------------------- the therapist's children
 @router.get("/children", tags=["children"])
-def list_children(therapist: CurrentTherapist):
-    return {"therapist": therapist, **progress.therapist_overview(therapist["id"])}
+def list_children(therapist: CurrentTherapist, week: date | None = None):
+    """week (optional, YYYY-MM-DD): any day of the week to show in the Overview; this week if missing."""
+    return {"therapist": therapist, **progress.therapist_overview(therapist["id"], week)}
 
 
 @router.post("/children", status_code=201, tags=["children"])
@@ -127,8 +129,8 @@ def add_child(body: NewChild, therapist: CurrentTherapist):
 
 
 @router.get("/children/{child_id}", tags=["children"])
-def child_statistics(child_id: ChildId, therapist: CurrentTherapist):
-    detail = progress.child_detail(therapist["id"], child_id)
+def child_statistics(child_id: ChildId, therapist: CurrentTherapist, language: str = "en"):
+    detail = progress.child_detail(therapist["id"], child_id, language)
     if not detail:
         raise HTTPException(404, "Child not found.")
     return detail

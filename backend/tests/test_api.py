@@ -197,3 +197,21 @@ def test_story_list_is_only_for_therapists(client, child, therapist_token):
     stories = client.get("/api/stories", headers=auth(therapist_token)).json()["stories"]
     ids = [s["id"] for s in stories]
     assert "the_secret_message" in ids and "the_closed_door" in ids
+
+
+def test_children_of_another_week(client, therapist_token):
+    body = client.get("/api/children?week=2026-11-18", headers=auth(therapist_token)).json()
+    assert (body["week_start"], body["this_week_start"]) == ("2026-11-16", "2026-11-23")
+    assert client.get("/api/children?week=yesterday", headers=auth(therapist_token)).status_code == 422
+
+
+def test_child_profile_in_italian(client, child, therapist_token):
+    url = f"/api/children/{child['id']}"
+    badges = client.get(f"{url}?language=it", headers=auth(therapist_token)).json()["progress"]["badges"]
+    assert badges[0]["title"] == "Primi passi"
+    assert client.get(url, headers=auth(therapist_token)).json()["progress"]["badges"][0]["title"] == "First steps"
+
+
+def test_children_of_this_week_by_default(client, therapist_token):
+    body = client.get("/api/children", headers=auth(therapist_token)).json()
+    assert body["week_start"] == body["this_week_start"]

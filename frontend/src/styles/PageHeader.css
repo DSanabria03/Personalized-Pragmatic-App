@@ -58,6 +58,9 @@
   white-space: nowrap;
 }
 
+/* Fixed width as in the design, but longer words (Italian "Impostazioni") make their link wider instead of overlapping. */
+.page-nav .page-link { width: auto; min-width: calc(var(--h) * 84); }
+
 .page-nav > :nth-child(2) { margin-left: calc(var(--h) * 13); }
 .page-nav > :nth-child(3) { margin-left: calc(var(--h) * 10); }
 

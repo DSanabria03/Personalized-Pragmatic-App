@@ -210,35 +210,60 @@
 .kidhome-game-2 { background: var(--kid-primary); color: #fff; }
 .kidhome-game-2 .kid-kicker { color: var(--kid-light); }
 
-/* ---------- Let's play ---------- */
-.kid-picker { background: #f8f8f6; }
-.picker-grid { position: relative; width: min(1361px, 100%); margin: 16px auto 0; }
+/* ---------- Let's play ----------
+   As in the animated prototype of the page: the tiles come in one after the other, they are grey and pale
+   until the mouse or the keyboard is on one (or, on a touch screen, it is in the middle: "is-on"), then they
+   get their colours, the drawing grows a little and the arrow moves forward. */
+.kid-picker { background: #f9f9f8; }
+.picker-grid { position: relative; width: min(1361px, 100%); margin: 16px auto 0; container-type: inline-size; }
 .picker-title {
   position: absolute; display: flex; flex-direction: column; justify-content: center; align-items: center;
   background: var(--kid-bg); border-radius: 30px; margin: 0;
   font-family: var(--kid-title-font); font-weight: 400; color: var(--kid-primary);
-  font-size: min(165px, 11.6cqw); line-height: 1.15;
+  font-size: calc(15.43cqw * var(--fit, 1)); line-height: 1.1; text-align: center; /* 210 px on the 1361 px grid */
+  animation: picker-in 0.9s both cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .picker-tile {
   position: absolute; padding: 0; border: 0; border-radius: 30px; overflow: hidden; cursor: pointer;
-  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s, filter 0.25s;
+  filter: saturate(0) opacity(0.42);
+  transition: filter 0.55s ease, box-shadow 0.55s ease;
+  animation: picker-in 0.9s both cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation-delay: calc(var(--i, 0) * 70ms);
 }
-.picker-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.picker-tile.is-ready:hover, .picker-tile.is-ready:focus-visible { transform: scale(1.03); box-shadow: 0 16px 40px rgba(52, 35, 199, 0.28); z-index: 2; }
-.picker-tile.is-ready { box-shadow: 0 0 0 4px #fff, 0 0 0 8px var(--kid-pink); }
+.picker-tile img {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block;
+  object-fit: cover; object-position: left top; pointer-events: none;
+  transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.picker-tile:hover, .picker-tile:focus-visible, .picker-tile.is-on {
+  filter: none; box-shadow: 0 18px 40px -22px rgba(52, 35, 199, 0.55);
+}
+.picker-tile:hover img, .picker-tile:focus-visible img, .picker-tile.is-on img { transform: scale(1.07); }
+.picker-tile:focus-visible { outline: 3px solid var(--kid-primary); outline-offset: 3px; }
 .picker-tile.is-soon { cursor: default; }
+.picker-go {
+  position: absolute; right: 27px; top: 28px; z-index: 2; width: 44px; height: 44px; border-radius: 22px;
+  background: #fff; display: grid; place-items: center;
+  transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.picker-go svg { width: 20px; height: 20px; }
+.picker-tile:hover .picker-go { transform: translateX(4px); }
 .picker-soon {
-  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
-  background: rgba(255, 255, 255, 0.92); color: var(--kid-ink); border-radius: 20px; padding: 6px 14px;
+  position: absolute; right: 20px; top: 24px; z-index: 2;
+  background: #fff; color: var(--kid-ink); border-radius: 20px; padding: 8px 14px;
   font-size: 13px; font-weight: 600; white-space: nowrap;
+  opacity: 0; transition: opacity 0.4s ease;
 }
-.picker-name {
-  position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 2px;
-  background: rgba(255, 255, 255, 0.95); border-radius: 18px; padding: 10px 14px; text-align: left; color: var(--kid-ink);
-  font-size: 12px; transform: translateY(6px); opacity: 0.96; transition: transform 0.25s;
+.picker-tile:hover .picker-soon, .picker-tile:focus-visible .picker-soon, .picker-tile.is-on .picker-soon { opacity: 1; }
+
+@keyframes picker-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
 }
-.picker-name b { font-size: 15px; color: var(--kid-primary); }
-.picker-tile.is-ready:hover .picker-name { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .picker-title, .picker-tile, .picker-tile img, .picker-go { animation: none; transition: filter 0.3s; }
+  .picker-tile:hover img, .picker-tile.is-on img { transform: none; }
+}
 
 /* ---------- Welcome ---------- */
 .welcome-main { gap: 24px; }
@@ -399,6 +424,7 @@
   .picker-grid { aspect-ratio: auto !important; display: flex; flex-direction: column; gap: 12px; }
   .picker-title, .picker-tile { position: relative !important; left: auto !important; top: auto !important; width: 100% !important; height: 220px !important; }
   .picker-title { height: 180px !important; font-size: 64px; flex-direction: row; gap: 16px; }
+  .picker-tile img { object-fit: contain; object-position: center; }
   .welcome-stage, .welcome-story { flex-direction: column; }
   .welcome-story > img { width: 100%; height: 240px; }
   .welcome-bubble::before { display: none; }
