@@ -151,11 +151,14 @@ terminal before starting the backend. **Never commit `.env`** (it is in `.gitign
 | `OLLAMA_HOST`                                                                 | `http://localhost:11434`                      | Where Ollama runs                                                       |
 | `LLM_MODEL`                                                                   | `qwen2.5:3b`                                  | Ollama model for Pip (e.g. `qwen2.5:1.5b` on slow laptops)            |
 | `LLM_THINK`                                                                   | *(not sent)*                                  | `false` for models that "think" before answering, to make them faster |
-| `LLM_TIMEOUT`                                                                 | `60`                                          | Seconds to wait for the model before Pip uses a prepared sentence       |
+| `LLM_TIMEOUT`                                                                 | `15`                                          | Seconds to wait for the model before Pip uses a prepared sentence       |
+| `WARM_UP`                                                                     | `true`                                        | `false`: don't load the model and the Piper voices when the server starts |
 | `ELEVENLABS_API_KEY`                                                          | *(none)*                                      | Turns on ElevenLabs voices (your own key)                               |
-| `ELEVENLABS_VOICE_ID`, `ELEVENLABS_CUSTOMER_VOICE_ID`, `ELEVENLABS_MODEL` | built-in                                        | ElevenLabs voices for Pip and the customers, and the model              |
+| `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL`                                   | built-in                                        | ElevenLabs voice for Pip, and the model                                 |
+| `ELEVENLABS_FEMALE_VOICE_ID`, `ELEVENLABS_MALE_VOICE_ID`                    | Rachel, Pip's voice                             | ElevenLabs voices for the girls and boys of the stories                 |
 | `PIPER_VOICE_EN`, `PIPER_VOICE_IT`                                          | `en_US-lessac-medium`, `it_IT-paola-medium` | Pip's Piper voices                                                      |
-| `PIPER_CUSTOMER_VOICE_EN`, `PIPER_CUSTOMER_VOICE_IT`                        | `en_US-ryan-medium`, `it_IT-riccardo-x_low` | The customers' Piper voices                                             |
+| `PIPER_FEMALE_VOICE_EN`, `PIPER_FEMALE_VOICE_IT`                            | `en_US-amy-medium`, `it_IT-paola-medium` (higher) | The girls' Piper voices                                            |
+| `PIPER_MALE_VOICE_EN`, `PIPER_MALE_VOICE_IT`                                | `en_US-ryan-medium`, `it_IT-riccardo-x_low` | The boys' Piper voices (`PIPER_CUSTOMER_VOICE_*` still works)          |
 | `VITE_API_URL` *(frontend)*                                                 | `http://localhost:8000`                       | Where the frontend finds the backend                                    |
 
 The backend only accepts requests from `http://localhost:5173` (CORS, in `backend/main.py`).

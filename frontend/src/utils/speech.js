@@ -45,6 +45,7 @@ export function useSpeech({ language = 'en', voice = true, slow = false } = {}) 
   const [spoken, setSpoken] = useState(null);
   const stopCurrent = useRef(() => {});
   const audioRef = useRef(null);
+  const open = useRef(false); // is the screen that reads still open?
 
   const stop = useCallback(() => {
     stopCurrent.current();
@@ -52,14 +53,22 @@ export function useSpeech({ language = 'en', voice = true, slow = false } = {}) 
     if (audioRef.current) audioRef.current.pause();
   }, []);
 
-  useEffect(() => stop, [stop]); // nothing keeps talking after the screen is closed
+  // Nothing keeps talking after the screen is closed, and nothing starts talking then either: e.g. Pip's welcome
+  // sentence (LLM) can arrive after the child already went back to "All stories", and must not be read there.
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+      stop();
+    };
+  }, [stop]);
 
   const speak = useCallback(
     (text, who = 'pip', voiceOf = 'male') =>
       new Promise((resolve) => {
         const kind = who === 'pip' ? 'pip' : voiceOf === 'female' ? 'female' : 'male';
         stopCurrent.current();
-        if (!text) {
+        if (!text || !open.current) {
           resolve();
           return;
         }

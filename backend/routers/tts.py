@@ -13,6 +13,7 @@ Pip's voice: turns text into speech. Three options, tried in this order:
 (which one each character has is written in the story file, "characters"). "customer" (old name) = "male".
 
 Every sentence is saved in data/tts_cache/ after the first time, so it's only generated once.
+When the server starts, warm_up() loads all the Piper voices in the background (see main.py).
 
 Settings (environment variables or backend/.env), all optional:
     ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID (Pip), ELEVENLABS_MODEL
@@ -189,6 +190,22 @@ def _piper(text: str, language: str, speaker: str) -> bytes | None:
     except Exception as error:   # no internet for the first download, wrong voice name...
         print(f"[tts] Piper failed ({type(error).__name__}: {error}) - the browser voice will be used")
         return None
+
+
+def warm_up():
+    """Loads (and the first time downloads) every Piper voice of the game, in the background when the server
+    starts, so the first sentence of each voice doesn't wait for it. Nothing to do with ElevenLabs."""
+    if _provider() != "piper":
+        return
+    names = {_piper_voice(lang, who)[0] for lang in ("en", "it") for who in ("pip", "female", "male")}
+    for name in sorted(names):
+        try:
+            with _piper_lock:
+                if name not in _piper_voices:
+                    _piper_voices[name] = PiperVoice.load(str(_download_piper_voice(name)))
+        except Exception as error:   # no internet for the first download...: tried again when it is needed
+            print(f"[tts] could not load Piper voice {name} ({type(error).__name__}: {error})")
+    print(f"[tts] Piper voices ready: {', '.join(sorted(n for n in names if n in _piper_voices))}")
 
 
 # ---------------------------------------------------------------- the endpoints

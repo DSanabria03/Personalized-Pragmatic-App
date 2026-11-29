@@ -27,12 +27,16 @@ Settings (environment variables / .env):
     OLLAMA_HOST       default http://localhost:11434 (in Docker: http://ollama:11434)
     LLM_MODEL         default qwen2.5:3b (fast enough on a MacBook Air)
     LLM_THINK         optional "false" for models that "think" before answering (e.g. Qwen) -> faster
-    LLM_TIMEOUT       seconds to wait for the model, default 60
+    LLM_TIMEOUT       seconds to wait for each answer of the model, default 15 (then Pip uses a prepared sentence)
+
+warm_up() is called when the server starts: it loads the model into Ollama's memory in the background, so the
+child's first sentence doesn't wait for that (loading takes 10-30 s on a laptop without a graphics card).
 """
 
 import json
 import os
 import re
+import time
 
 from ollama import Client
 from pydantic import BaseModel
@@ -40,11 +44,24 @@ from pydantic import BaseModel
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://localhost:11434")
 LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5:3b")
 LLM_THINK = os.getenv("LLM_THINK")            # None = don't send the option at all
-LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "60"))
+LLM_TIMEOUT = float(os.getenv("LLM_TIMEOUT", "15"))
+WARM_UP_TIMEOUT = 180   # loading the model can take much longer than one answer
 
 LANGUAGES = {"en": "English", "it": "Italian"}
 
 _client = Client(host=OLLAMA_HOST, timeout=LLM_TIMEOUT)
+
+
+def warm_up():
+    """Loads the model into Ollama's memory (a request with an empty prompt only loads it, it writes nothing).
+    Runs in the background when the server starts; if Ollama is off, Pip simply uses the prepared sentences."""
+    started = time.monotonic()
+    try:
+        Client(host=OLLAMA_HOST, timeout=WARM_UP_TIMEOUT).generate(model=LLM_MODEL, prompt="")
+    except Exception as error:   # Ollama off, model not downloaded...
+        print(f"[llm] could not load {LLM_MODEL} ({type(error).__name__}: {error})")
+        return
+    print(f"[llm] {LLM_MODEL} is ready ({time.monotonic() - started:.1f} s)")
 
 
 class PipSays(BaseModel):
