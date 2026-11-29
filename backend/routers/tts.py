@@ -6,15 +6,22 @@ Pip's voice: turns text into speech. Three options, tried in this order:
                    Installed with:  uv sync --extra voice
   3. Browser     - if neither works, this endpoint says so and the screen uses the browser's built-in voice.
 
-    POST /api/tts   {"text": "...", "language": "en" | "it", "speaker": "pip" | "customer"}  ->  audio
-    GET  /api/tts/status                                                                     ->  which voice is used
+    POST /api/tts   {"text": "...", "language": "en" | "it", "speaker": "pip" | "female" | "male"}  ->  audio
+    GET  /api/tts/status                                                                          ->  which voice is used
+
+"speaker" is whose voice it is: Pip's own voice, or a girl's / boy's voice for the characters of the story
+(which one each character has is written in the story file, "characters"). "customer" (old name) = "male".
 
 Every sentence is saved in data/tts_cache/ after the first time, so it's only generated once.
 
 Settings (environment variables or backend/.env), all optional:
-    ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID, ELEVENLABS_CUSTOMER_VOICE_ID, ELEVENLABS_MODEL
-    PIPER_VOICE_EN, PIPER_VOICE_IT                  Pip's Piper voices
-    PIPER_CUSTOMER_VOICE_EN, PIPER_CUSTOMER_VOICE_IT  the customers' Piper voices
+    ELEVENLABS_API_KEY, ELEVENLABS_VOICE_ID (Pip), ELEVENLABS_MODEL
+    ELEVENLABS_FEMALE_VOICE_ID, ELEVENLABS_MALE_VOICE_ID   the characters' voices
+                                                            (ELEVENLABS_CUSTOMER_VOICE_ID still works for "male")
+    PIPER_VOICE_EN, PIPER_VOICE_IT                          Pip's Piper voices
+    PIPER_FEMALE_VOICE_EN, PIPER_FEMALE_VOICE_IT            the girls' Piper voices
+    PIPER_MALE_VOICE_EN, PIPER_MALE_VOICE_IT                the boys' Piper voices
+                                                            (PIPER_CUSTOMER_VOICE_EN/IT still work for "male")
 Listen to all Piper voices: https://rhasspy.github.io/piper-samples/
 """
 
@@ -42,18 +49,30 @@ VOICES_DIR = DATA_DIR / "piper_voices"      # Piper voice files are downloaded h
 class TTSRequest(BaseModel):
     text: str
     language: str = "en"
-    speaker: str = "pip"     # "pip" or "customer"
+    speaker: str = "pip"     # "pip", "female" or "male" ("customer" = "male")
+
+
+def _who(speaker: str) -> str:
+    """Whose voice: "pip", "female" or "male". Anything else (e.g. the old "customer") is a boy's voice."""
+    return speaker if speaker in ("pip", "female") else "male"
 
 
 # ---------------------------------------------------------------- ElevenLabs (optional, online)
 ELEVEN_URL = "https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
 ELEVEN_DEFAULT_VOICE = "JBFqnCBsd6RMkjVDRZzb"   # "George", a ready-made ElevenLabs voice
+ELEVEN_DEFAULT_FEMALE = "21m00Tcm4TlvDq8ikWAM"  # "Rachel", a ready-made ElevenLabs voice
 
 
 def _eleven_settings(speaker: str):
     key = os.getenv("ELEVENLABS_API_KEY", "").strip()
     pip_voice = os.getenv("ELEVENLABS_VOICE_ID", ELEVEN_DEFAULT_VOICE).strip()
-    voice = os.getenv("ELEVENLABS_CUSTOMER_VOICE_ID", "").strip() if speaker == "customer" else ""
+    who = _who(speaker)
+    if who == "female":
+        voice = os.getenv("ELEVENLABS_FEMALE_VOICE_ID", ELEVEN_DEFAULT_FEMALE).strip()
+    elif who == "male":
+        voice = (os.getenv("ELEVENLABS_MALE_VOICE_ID") or os.getenv("ELEVENLABS_CUSTOMER_VOICE_ID", "")).strip()
+    else:
+        voice = ""
     model = os.getenv("ELEVENLABS_MODEL", "eleven_flash_v2_5").strip()
     return key, (voice or pip_voice), model
 
@@ -83,25 +102,38 @@ def _elevenlabs(text: str, speaker: str) -> bytes | None:
 # ---------------------------------------------------------------- Piper (free, local, for everyone)
 PIPER_DEFAULTS = {
     ("en", "pip"): "en_US-lessac-medium",
-    ("en", "customer"): "en_US-ryan-medium",
+    ("en", "female"): "en_US-amy-medium",
+    ("en", "male"): "en_US-ryan-medium",
     ("it", "pip"): "it_IT-paola-medium",
-    ("it", "customer"): "it_IT-riccardo-x_low",
+    ("it", "female"): "it_IT-paola-medium",   # Piper has only one Italian girl's voice (Pip's): see PIPER_PITCH
+    ("it", "male"): "it_IT-riccardo-x_low",
 }
+# Higher voice for these: the sound is played a bit faster (and the speech made a bit slower first, so the speed
+# stays the same). This way an Italian girl in the story doesn't sound exactly like Pip.
+PIPER_PITCH = {("it", "female"): 1.18}
 _piper_voices = {}
 _piper_lock = threading.Lock()
 
 try:
-    from piper import PiperVoice          # installed with: uv sync --extra voice
+    from piper import PiperVoice, SynthesisConfig   # installed with: uv sync --extra voice
     PIPER_INSTALLED = True
 except ImportError:
     PIPER_INSTALLED = False
 
 
-def _piper_voice_name(language: str, speaker: str) -> str:
+def _piper_voice(language: str, speaker: str) -> tuple[str, float]:
+    """The Piper voice (name) and how much higher it is played (1 = as it is)."""
     lang = "it" if language == "it" else "en"
-    who = "customer" if speaker == "customer" else "pip"
-    env = f"PIPER_{'CUSTOMER_' if who == 'customer' else ''}VOICE_{lang.upper()}"
-    return os.getenv(env, PIPER_DEFAULTS[(lang, who)]).strip()
+    who = _who(speaker)
+    if who == "pip":
+        name = os.getenv(f"PIPER_VOICE_{lang.upper()}")
+    elif who == "female":
+        name = os.getenv(f"PIPER_FEMALE_VOICE_{lang.upper()}")
+    else:
+        name = os.getenv(f"PIPER_MALE_VOICE_{lang.upper()}") or os.getenv(f"PIPER_CUSTOMER_VOICE_{lang.upper()}")
+    if name and name.strip():   # a voice chosen in .env is used as it is
+        return name.strip(), 1.0
+    return PIPER_DEFAULTS[(lang, who)], PIPER_PITCH.get((lang, who), 1.0)
 
 
 def _download_piper_voice(name: str) -> Path:
@@ -127,10 +159,21 @@ def _download_piper_voice(name: str) -> Path:
     return model
 
 
+def _higher(audio: bytes, pitch: float) -> bytes:
+    """The same WAV played `pitch` times faster: a higher voice."""
+    with wave.open(io.BytesIO(audio), "rb") as src:
+        params, frames = src.getparams(), src.readframes(src.getnframes())
+    out = io.BytesIO()
+    with wave.open(out, "wb") as dst:
+        dst.setparams(params._replace(framerate=round(params.framerate * pitch)))
+        dst.writeframes(frames)
+    return out.getvalue()
+
+
 def _piper(text: str, language: str, speaker: str) -> bytes | None:
     if not PIPER_INSTALLED:
         return None
-    name = _piper_voice_name(language, speaker)
+    name, pitch = _piper_voice(language, speaker)
     try:
         with _piper_lock:
             if name not in _piper_voices:
@@ -138,8 +181,11 @@ def _piper(text: str, language: str, speaker: str) -> bytes | None:
             voice = _piper_voices[name]
             buffer = io.BytesIO()
             with wave.open(buffer, "wb") as wav_file:
-                voice.synthesize_wav(text, wav_file)
-        return buffer.getvalue()
+                # slower speech first, so that after playing it higher the speed is normal again
+                config = SynthesisConfig(length_scale=voice.config.length_scale * pitch) if pitch != 1 else None
+                voice.synthesize_wav(text, wav_file, syn_config=config)
+        audio = buffer.getvalue()
+        return _higher(audio, pitch) if pitch != 1 else audio
     except Exception as error:   # no internet for the first download, wrong voice name...
         print(f"[tts] Piper failed ({type(error).__name__}: {error}) - the browser voice will be used")
         return None
@@ -174,7 +220,8 @@ def text_to_speech(req: TTSRequest):
     if provider == "elevenlabs":
         voice_id = _eleven_settings(req.speaker)[1]
     else:
-        voice_id = _piper_voice_name(req.language, req.speaker)
+        name, pitch = _piper_voice(req.language, req.speaker)
+        voice_id = name if pitch == 1 else f"{name}@{pitch}"
     name = hashlib.sha256(f"{provider}|{voice_id}|{text}".encode("utf-8")).hexdigest()[:32]
     for ext, media in ((".mp3", "audio/mpeg"), (".wav", "audio/wav")):
         cached = CACHE_DIR / f"{name}{ext}"

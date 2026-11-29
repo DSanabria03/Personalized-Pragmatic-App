@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { API } from '../api';
 
 // Reading sentences aloud, shared by the welcome screen and the exercise.
-//   speak(text, who)  who: 'pip' | 'speaker' | 'actor'. Returns a promise that ends when the audio has ended,
+//   speak(text, who, voice)
+//                     who: 'pip' | 'speaker' | 'actor' (which character moves on the screen).
+//                     voice: 'female' | 'male', the voice of that character (from the story's "characters");
+//                     Pip always has Pip's own voice. Returns a promise that ends when the audio has ended,
 //                     so the next step (and the next animation) only starts then.
 //   stop()            stops whatever is being read (the promise of that sentence ends too).
 //   speaking          who is talking now (null = nobody): the screen moves that character.
@@ -52,8 +55,9 @@ export function useSpeech({ language = 'en', voice = true, slow = false } = {}) 
   useEffect(() => stop, [stop]); // nothing keeps talking after the screen is closed
 
   const speak = useCallback(
-    (text, who = 'pip') =>
+    (text, who = 'pip', voiceOf = 'male') =>
       new Promise((resolve) => {
+        const kind = who === 'pip' ? 'pip' : voiceOf === 'female' ? 'female' : 'male';
         stopCurrent.current();
         if (!text) {
           resolve();
@@ -107,7 +111,8 @@ export function useSpeech({ language = 'en', voice = true, slow = false } = {}) 
           const utterance = new SpeechSynthesisUtterance(text);
           utterance.lang = lang === 'it' ? 'it-IT' : 'en-US';
           utterance.rate = slow ? 0.78 : 0.95;
-          utterance.pitch = who === 'actor' ? 0.85 : who === 'speaker' ? 1.15 : 1; // three different voices
+          // the browser has no girl's / boy's voice to choose: a higher or lower Pip
+          utterance.pitch = kind === 'female' ? 1.3 : kind === 'male' ? 0.8 : 1;
           utterance.onboundary = (e) => {
             if (!finished && typeof e.charIndex === 'number') showWord(e.charIndex / text.length);
           };
@@ -122,8 +127,8 @@ export function useSpeech({ language = 'en', voice = true, slow = false } = {}) 
             return fetch(`${API}/api/tts`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              // the backend has two voices: Pip's and the characters'
-              body: JSON.stringify({ text, language: lang, speaker: who === 'pip' ? 'pip' : 'customer' }),
+              // the backend has three voices: Pip's, a girl's and a boy's
+              body: JSON.stringify({ text, language: lang, speaker: kind }),
             });
           })
           .then((r) => {

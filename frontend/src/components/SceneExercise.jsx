@@ -87,6 +87,9 @@ const UI = {
 
 const post = (path, body) => api(path, { method: 'POST', body });
 
+// A character's voice from the story file ("characters": {"Elena": {"voice": "female"}}): 'female' or 'male'.
+const voiceOf = (story, name) => story?.characters?.[name]?.voice || 'male';
+
 // The SVG markup comes from our own files in src/assets (not from users), so it is safe to insert.
 // The same object every time: React then never writes the SVG again, so running animations don't restart
 // when the screen updates (e.g. every word that lights up while Pip reads).
@@ -180,7 +183,7 @@ export default function SceneExercise({
         await speak(data.narration, 'pip');
         if (run.current !== myRun) return;
         setQuoteShown(true);
-        await speak(scene.quote, 'speaker'); // Elena's exact sentence from the story file
+        await speak(scene.quote, 'speaker', voiceOf(loadedStory, scene.speaker)); // Elena's exact sentence from the story file
         if (run.current === myRun) setPhase('choosing');
       } catch (e) {
         if (run.current === myRun) setError(String(e));
@@ -248,13 +251,13 @@ export default function SceneExercise({
       // 1) Tommaso does what the child chose and says his line (in the picture)
       if (c.actor && c.actor.says) {
         setCardLine({ who: 'actor', name: c.actor.name, text: c.actor.says });
-        await speak(c.actor.says, 'actor');
+        await speak(c.actor.says, 'actor', voiceOf(story, c.actor.name));
         if (run.current !== myRun) return;
       }
       // 2) Elena reacts
       setEmotion(c.reaction.emotion);
       setCardLine({ who: 'speaker', name: c.reaction.speaker, text: c.reaction.says });
-      await speak(c.reaction.says, 'speaker');
+      await speak(c.reaction.says, 'speaker', voiceOf(story, c.reaction.speaker));
       if (run.current !== myRun) return;
 
       // 3) Pip reacts (AI). The thinking dots stay until it arrives.
@@ -332,7 +335,7 @@ export default function SceneExercise({
   const listenAgain = () => {
     if (busy || !scene) return;
     setQuoteShown(true);
-    speak(scene.quote, 'speaker');
+    speak(scene.quote, 'speaker', voiceOf(story, scene.speaker));
   };
 
   const next = async () => {

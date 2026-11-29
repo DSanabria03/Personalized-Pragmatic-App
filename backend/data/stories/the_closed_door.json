@@ -15,6 +15,10 @@
     "en": "the storyteller who watches Elena and Tommaso together with the child",
     "it": "il narratore che guarda Elena e Tommaso insieme al bambino"
   },
+  "characters": {
+    "Elena": { "voice": "female" },
+    "Tommaso": { "voice": "male" }
+  },
   "scenes": [
     {
       "id": "boxes_at_the_door",

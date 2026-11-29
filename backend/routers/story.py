@@ -20,6 +20,8 @@ Stories live in data/stories/<story_id>.json. Text there can be a plain string o
 "pip_role" (story or scene) says which character Pip plays, e.g. the waiter or one of the customers.
 "mode": "observer" (optional): Pip is the storyteller and watches with the child, and another character, the
 scene's "actor" (e.g. Tommaso), does what the child chose and says the option's "actor_says" line.
+"characters" (optional): the voice of each character, {"Elena": {"voice": "female"}, "Tommaso": {"voice": "male"}}
+(see routers/tts.py). A character that isn't listed gets a boy's voice.
 """
 
 import json
@@ -203,6 +205,8 @@ def get_story(story_id: str, language: str = "en"):
         "setting": pick(story["setting"], lang),
         "mode": story.get("mode", "pip_acts"),
         "language": lang,
+        # whose voice each character has (Pip's own voice is separate): {"Elena": {"voice": "female"}, ...}
+        "characters": {name: {"voice": c.get("voice", "male")} for name, c in (story.get("characters") or {}).items()},
         "scenes": scenes,          # no "correct" here, so it can't be peeked at in the browser
     }
 
