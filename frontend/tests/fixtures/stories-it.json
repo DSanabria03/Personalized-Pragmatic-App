@@ -1,0 +1,52 @@
+{
+ "stories": [
+  {
+   "id": "the_closed_door",
+   "category": "hidden_requests",
+   "title": "La porta chiusa",
+   "setting": "Nel corridoio della scuola",
+   "exercises": [
+    {
+     "id": "boxes_at_the_door",
+     "speaker": "Elena",
+     "situation": "Elena arriva davanti alla porta chiusa con una pila di scatole. Non riesce ad abbassare la maniglia. Tommaso sta disegnando accanto a lei.",
+     "quote": "Uffa, con tutte queste scatole in mano proprio non riesco ad aprire la porta!",
+     "question": "Quale immagine mostra cosa succeder\u00e0?",
+     "hidden_meaning": "Elena sta chiedendo aiuto: per favore, aprimi la porta."
+    }
+   ]
+  },
+  {
+   "id": "the_secret_message",
+   "category": "hidden_requests",
+   "title": "Il messaggio segreto",
+   "setting": "Al ristorante",
+   "exercises": [
+    {
+     "id": "ready_to_order",
+     "speaker": "Mike",
+     "situation": "Mike e il suo amico sono seduti al tavolo e leggono il men\u00f9 da tanto tempo.",
+     "quote": "\u00c8 gi\u00e0 da un bel po' che guardiamo il men\u00f9.",
+     "question": "Quale immagine mostra l'azione giusta?",
+     "hidden_meaning": "Mike in realt\u00e0 vuole dire: abbiamo scelto, per favore vieni a prendere l'ordine."
+    },
+    {
+     "id": "spilled_water",
+     "speaker": "Tom",
+     "situation": "Tom prende il pane e fa cadere il bicchiere. L'acqua si rovescia su tutto il tavolo.",
+     "quote": "Oh no, ho rovesciato l'acqua su tutto il tavolo!",
+     "question": "Quale immagine mostra l'azione giusta?",
+     "hidden_meaning": "Tom in realt\u00e0 chiede aiuto: per favore, mi aiuti a pulire il tavolo?"
+    },
+    {
+     "id": "waiting_for_the_bill",
+     "speaker": "Jim",
+     "situation": "Jim e i suoi amici hanno finito di mangiare. I piatti sono vuoti e hanno gi\u00e0 preso i cappotti.",
+     "quote": "Chiss\u00e0 quanto dovremo ancora aspettare qui.",
+     "question": "Quale immagine mostra l'azione giusta?",
+     "hidden_meaning": "Jim in realt\u00e0 vuole dire: abbiamo finito, per favore portaci il conto."
+    }
+   ]
+  }
+ ]
+}

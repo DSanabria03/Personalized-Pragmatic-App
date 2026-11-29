@@ -1,7 +1,35 @@
 import { useState } from 'react';
 import { api } from '../api';
+import AuthLayout from './AuthLayout';
+import PadlockArt from './PadlockArt';
+import '../styles/TherapistRegister.css';
+import { useText } from '../utils/i18n';
 
-export default function TherapistRegister({ onNavigate, onLogin }) {
+const TEXT = {
+  en: {
+    eyebrow: 'Step 1 of 2 · Your practice', subtitle: 'Set up your professional profile', offline: 'Could not connect to the server. Is the backend running?',
+    fullName: 'Full name', displayName: 'Display name', role: 'Professional role',
+    rolePlaceholder: 'Speech and language therapist', practice: 'Practice or organisation', email: 'Work email',
+    number: 'Professional registration number', numberPlaceholder: 'Enter your registration number',
+    password: 'Password', passwordPlaceholder: 'Create a password',
+    passwordHint: 'Use at least 12 characters, including a number.',
+    terms: 'I agree to the Terms of use and Privacy policy.', submit: 'Create account', busy: 'Creating account…',
+    back: 'Already have an account? Log in',
+  },
+  it: {
+    eyebrow: 'Passo 1 di 2 · Il tuo studio', subtitle: 'Crea il tuo profilo professionale', offline: 'Impossibile collegarsi al server. Il backend è avviato?',
+    fullName: 'Nome e cognome', displayName: 'Nome visualizzato', role: 'Ruolo professionale',
+    rolePlaceholder: 'Logopedista', practice: 'Studio o organizzazione', email: 'Email di lavoro',
+    number: 'Numero di iscrizione all’albo', numberPlaceholder: 'Inserisci il numero di iscrizione',
+    password: 'Password', passwordPlaceholder: 'Crea una password',
+    passwordHint: 'Usa almeno 12 caratteri, con almeno un numero.',
+    terms: 'Accetto i Termini d’uso e l’Informativa sulla privacy.', submit: 'Crea account', busy: 'Creazione account…',
+    back: 'Hai già un account? Accedi',
+  },
+};
+
+export default function TherapistRegister({ onNavigate, onRegistered }) {
+  const t = useText(TEXT);
   const [registration, setRegistration] = useState({
     fullName: '', professionalRole: '', practice: '', registrationNumber: '', displayName: '', email: '', password: '', acceptedTerms: false,
   });
@@ -21,7 +49,7 @@ export default function TherapistRegister({ onNavigate, onLogin }) {
     setError('');
     setIsSubmitting(true);
     try {
-      const data = await api('/api/therapists/register', {
+      const data = await api('/api/auth/register', {
         method: 'POST',
         body: {
           full_name: registration.fullName,
@@ -33,66 +61,66 @@ export default function TherapistRegister({ onNavigate, onLogin }) {
           password: registration.password,
         },
       });
-      onLogin(data); // logged in -> next: add the first child
+      onRegistered(data); // account created -> back to the log-in
     } catch (err) {
-      setError(err.status ? err.message : 'Could not connect to the server. Is the backend running?');
+      setError(err.status ? err.message : t.offline);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <>
-      <header className="register-header">
-        <div className="register-header-left">
-          <button type="button" className="register-logo" onClick={() => onNavigate('go_home')}>••</button>
-          <button type="button" className="register-login-link" onClick={() => onNavigate('go_login')}>Log-in</button>
-        </div>
-        <nav className="register-nav">
-          <button type="button" onClick={() => onNavigate('go_settings')}>Settings</button>
-        </nav>
-      </header>
+    <AuthLayout name="signup" art={<PadlockArt />} onNavigate={onNavigate}>
+      <p className="auth-eyebrow">{t.eyebrow}</p>
+      <p className="auth-subtitle">{t.subtitle}</p>
 
-      <main className="register-main">
-        <aside className="register-art">
-          <div>
-            <h1>Small steps.<br />Shared beginnings.</h1>
-            <p>Create your account, set up your practice and invite each child at their own pace.</p>
-          </div>
-          
-          <div className="c3-art-container">
-            <img src="/resources/c3.png" alt="Register Characters Stack" className="c3-art-img" />
-          </div>
-        </aside>
+      {error && <p className="auth-error" role="alert">{error}</p>}
 
-        <section className="register-content">
-          <p className="register-step">STEP 1 OF 2 · YOUR PRACTICE</p>
-          <h2>A little about you.</h2>
-          <p className="register-description">Set up the profile children and their grown-ups will see.</p>
-          {error && <p className="form-error" role="alert">{error}</p>}
+      {/* Same order as the design, row by row, so the Tab key follows it */}
+      <form onSubmit={handleSubmit}>
+        <label className="auth-label signup-left signup-label-1" htmlFor="signup-full-name">{t.fullName}</label>
+        <input id="signup-full-name" className="auth-input signup-left signup-input-1" name="fullName"
+          value={registration.fullName} onChange={handleRegistrationChange} placeholder="Dr. Emma" required />
 
-          <form className="register-form" onSubmit={handleSubmit}>
-            <label>Full name<input name="fullName" value={registration.fullName} onChange={handleRegistrationChange} placeholder="Dr. Emma" required /></label>
-            <label>Professional role<input name="professionalRole" value={registration.professionalRole} onChange={handleRegistrationChange} placeholder="Speech therapist" required /></label>
-            <label>Practice or organisation<input name="practice" value={registration.practice} onChange={handleRegistrationChange} placeholder="Little Steps Therapy" required /></label>
-            <label>Professional registration number<input name="registrationNumber" value={registration.registrationNumber} onChange={handleRegistrationChange} placeholder="Enter your registration number" /></label>
-            <label>Display name<input name="displayName" value={registration.displayName} onChange={handleRegistrationChange} placeholder="Dr. Emma" required /></label>
-            <label>Work email<input type="email" name="email" value={registration.email} onChange={handleRegistrationChange} placeholder="emma@littlesteps.com" required /></label>
-            <label>Password<input type="password" name="password" value={registration.password} onChange={handleRegistrationChange} placeholder="Create a password" minLength={12} required /><small>Use at least 12 characters, including a number.</small></label>
-            
-            <label className="register-terms">
-              <input type="checkbox" name="acceptedTerms" checked={registration.acceptedTerms} onChange={handleRegistrationChange} required />
-              <span>I agree to the Terms of use and Privacy policy.</span>
-            </label>
+        <label className="auth-label signup-right signup-label-1" htmlFor="signup-display-name">{t.displayName}</label>
+        <input id="signup-display-name" className="auth-input signup-right signup-input-1" name="displayName"
+          value={registration.displayName} onChange={handleRegistrationChange} placeholder="Dr. Emma" required />
 
-            <button type="submit" className="register-submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Creating account…' : 'Create account'}
-            </button>
-          </form>
+        <label className="auth-label signup-left signup-label-2" htmlFor="signup-role">{t.role}</label>
+        <input id="signup-role" className="auth-input signup-left signup-input-2" name="professionalRole"
+          value={registration.professionalRole} onChange={handleRegistrationChange} placeholder={t.rolePlaceholder} required />
 
-          <button type="button" className="register-back-link" onClick={() => onNavigate('go_login')}>Already have an account? Log in</button>
-        </section>
-      </main>
-    </>
+        <label className="auth-label signup-right signup-label-2" htmlFor="signup-practice">{t.practice}</label>
+        <input id="signup-practice" className="auth-input signup-right signup-input-2" name="practice"
+          value={registration.practice} onChange={handleRegistrationChange} placeholder="Little Steps Therapy" required />
+
+        <label className="auth-label signup-left signup-label-3" htmlFor="signup-email">{t.email}</label>
+        <input id="signup-email" className="auth-input signup-left signup-input-3" type="email" name="email"
+          value={registration.email} onChange={handleRegistrationChange} placeholder="emma@littlesteps.com" required />
+
+        <label className="auth-label signup-right signup-label-3" htmlFor="signup-number">{t.number}</label>
+        <input id="signup-number" className="auth-input signup-right signup-input-3" name="registrationNumber"
+          value={registration.registrationNumber} onChange={handleRegistrationChange} placeholder={t.numberPlaceholder} />
+
+        <label className="auth-label signup-left signup-label-4" htmlFor="signup-password">{t.password}</label>
+        <input id="signup-password" className="auth-input signup-wide signup-input-4" type="password" name="password"
+          value={registration.password} onChange={handleRegistrationChange} placeholder={t.passwordPlaceholder}
+          minLength={12} required aria-describedby="signup-password-hint" />
+        <p id="signup-password-hint" className="signup-hint">{t.passwordHint}</p>
+
+        <input id="signup-terms" className="auth-checkbox signup-checkbox" type="checkbox" name="acceptedTerms"
+          checked={registration.acceptedTerms} onChange={handleRegistrationChange} required />
+        <label className="signup-terms" htmlFor="signup-terms">{t.terms}</label>
+
+        <button type="submit" className="auth-submit signup-submit" disabled={isSubmitting}>
+          {isSubmitting ? t.busy : t.submit}
+        </button>
+      </form>
+
+      {/* Not in the design: kept so people can still go back to the log-in */}
+      <button type="button" className="signup-back" onClick={() => onNavigate('go_login')}>
+        {t.back}
+      </button>
+    </AuthLayout>
   );
 }

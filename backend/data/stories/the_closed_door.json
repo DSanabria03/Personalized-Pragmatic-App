@@ -1,0 +1,235 @@
+{
+  "id": "the_closed_door",
+  "category": "hidden_requests",
+  "mode": "observer",
+  "title": {
+    "en": "The closed door",
+    "it": "La porta chiusa"
+  },
+  "setting": {
+    "en": "In the school hallway",
+    "it": "Nel corridoio della scuola"
+  },
+  "learning_goal": "Understand when a statement or comment hides a request for help.",
+  "pip_role": {
+    "en": "the storyteller who watches Elena and Tommaso together with the child",
+    "it": "il narratore che guarda Elena e Tommaso insieme al bambino"
+  },
+  "characters": {
+    "Elena": {
+      "voice": "female"
+    },
+    "Tommaso": {
+      "voice": "male"
+    }
+  },
+  "scenes": [
+    {
+      "id": "boxes_at_the_door",
+      "speaker": "Elena",
+      "actor": "Tommaso",
+      "situation": {
+        "en": "Elena arrives in front of the closed door with a stack of boxes. She can't lower the handle. Tommaso is drawing next to her.",
+        "it": "Elena arriva davanti alla porta chiusa con una pila di scatole. Non riesce ad abbassare la maniglia. Tommaso sta disegnando accanto a lei."
+      },
+      "picture": {
+        "en": "Elena is in the school hallway, in front of a closed door. She holds a stack of boxes with a ball and a triangle on top, so she cannot lower the door handle. Her friend Tommaso sits on the floor next to her, drawing on a sheet of paper with a big pencil.",
+        "it": "Elena è nel corridoio della scuola, davanti a una porta chiusa. Tiene una pila di scatole con sopra una palla e un triangolo, quindi non riesce ad abbassare la maniglia. Il suo amico Tommaso è seduto per terra accanto a lei e disegna su un foglio con una grande matita."
+      },
+      "quote": {
+        "en": "Ugh, with all these boxes in my hands, I just can't open the door!",
+        "it": "Uffa, con tutte queste scatole in mano proprio non riesco ad aprire la porta!"
+      },
+      "question": {
+        "en": "Which picture shows what is going to happen?",
+        "it": "Quale immagine mostra cosa succederà?"
+      },
+      "options": [
+        {
+          "id": "A",
+          "role": "literal",
+          "text": {
+            "en": "Tommaso tells Elena that the stack is really high and that she has to be careful.",
+            "it": "Tommaso dice a Elena che la pila è davvero alta e che deve stare attenta."
+          },
+          "preview": {
+            "en": "Tommaso stops drawing, stands up and looks at the big stack of boxes.",
+            "it": "Tommaso smette di disegnare, si alza e guarda la grande pila di scatole."
+          },
+          "actor_says": {
+            "en": "You're right, that stack is really high! You have to be very careful!",
+            "it": "Hai ragione, quella pila è altissima! Devi stare molto attenta!"
+          },
+          "reaction": {
+            "emotion": "confused",
+            "description": {
+              "en": "Elena sighs. The door is still closed.",
+              "it": "Elena sospira. La porta è ancora chiusa."
+            },
+            "says": {
+              "en": "Thanks... but the door is still closed!",
+              "it": "Grazie... ma la porta è ancora chiusa!"
+            }
+          },
+          "animation": null,
+          "picture": {
+            "en": "Tommaso stands next to Elena and taps his big pencil on his hand. Elena wobbles in front of the closed door, trying to keep the stack of boxes, the ball and the triangle from falling. Nobody opens the door.",
+            "it": "Tommaso è in piedi accanto a Elena e batte la sua grande matita sulla mano. Elena traballa davanti alla porta chiusa e cerca di non far cadere la pila di scatole, la palla e il triangolo. Nessuno apre la porta."
+          },
+          "picture_fallback": {
+            "en": "Tommaso stands next to Elena and taps his pencil on his hand. Elena wobbles with her boxes, and the door stays closed.",
+            "it": "Tommaso è in piedi accanto a Elena e batte la matita sulla mano. Elena traballa con le sue scatole e la porta resta chiusa."
+          },
+          "intro_fallback": {
+            "en": "Tommaso looks at the wobbly stack and says:",
+            "it": "Tommaso guarda la pila che traballa e dice:"
+          },
+          "review_lines": {
+            "en": [
+              "Hmm, Elena is still stuck outside! I wonder what else Tommaso could do...",
+              "Tommaso sees the wobbly stack, but Elena still cannot open the door. What else could he do?"
+            ],
+            "it": [
+              "Mmm, Elena è ancora bloccata fuori! Chissà cos'altro potrebbe fare Tommaso...",
+              "Tommaso vede la pila che traballa, ma Elena non riesce ancora ad aprire la porta. Cos'altro potrebbe fare?"
+            ]
+          }
+        },
+        {
+          "id": "B",
+          "role": "unrelated",
+          "text": {
+            "en": "Tommaso keeps drawing and shows Elena his drawing.",
+            "it": "Tommaso continua a disegnare e mostra il suo disegno a Elena."
+          },
+          "preview": {
+            "en": "Tommaso keeps drawing and lifts up his paper towards Elena.",
+            "it": "Tommaso continua a disegnare e alza il suo foglio verso Elena."
+          },
+          "actor_says": {
+            "en": "I think tomorrow at school they'll have us draw savanna animals!",
+            "it": "Secondo me domani a scuola ci faranno disegnare gli animali della savana!"
+          },
+          "reaction": {
+            "emotion": "sad",
+            "description": {
+              "en": "Elena looks tired. Her arms are getting heavy.",
+              "it": "Elena sembra stanca. Le braccia le fanno male."
+            },
+            "says": {
+              "en": "Nice... but my arms are getting so tired!",
+              "it": "Bello... ma le mie braccia sono stanchissime!"
+            }
+          },
+          "animation": null,
+          "picture": {
+            "en": "Elena stands in front of the closed door with the stack of boxes. Tommaso keeps sitting on the floor, busy drawing with the big pencil, and does not look up. The door stays closed.",
+            "it": "Elena è davanti alla porta chiusa con la pila di scatole. Tommaso resta seduto per terra, impegnato a disegnare con la grande matita, e non alza lo sguardo. La porta resta chiusa."
+          },
+          "picture_fallback": {
+            "en": "Tommaso keeps drawing on the floor and does not look up. Elena waits at the closed door with all her boxes.",
+            "it": "Tommaso continua a disegnare per terra e non alza lo sguardo. Elena aspetta davanti alla porta chiusa con tutte le sue scatole."
+          },
+          "intro_fallback": {
+            "en": "Tommaso keeps drawing and says:",
+            "it": "Tommaso continua a disegnare e dice:"
+          },
+          "review_lines": {
+            "en": [
+              "Maybe he didn't realize her hands are full!",
+              "Hmm, Tommaso is so busy drawing... maybe he didn't notice Elena needs help!"
+            ],
+            "it": [
+              "Forse non si è accorto che ha le mani piene!",
+              "Mmm, Tommaso è così impegnato a disegnare... forse non ha notato che Elena ha bisogno di aiuto!"
+            ]
+          }
+        },
+        {
+          "id": "C",
+          "role": "correct",
+          "text": {
+            "en": "Tommaso opens the door for Elena.",
+            "it": "Tommaso apre la porta a Elena."
+          },
+          "preview": {
+            "en": "Tommaso puts his pencil down and walks over to the door.",
+            "it": "Tommaso appoggia la matita e va verso la porta."
+          },
+          "actor_says": {
+            "en": "I've got it! Go ahead before everything falls!",
+            "it": "Ci penso io! Vai pure prima che cada tutto!"
+          },
+          "reaction": {
+            "emotion": "happy",
+            "description": {
+              "en": "Elena smiles and walks in with her boxes.",
+              "it": "Elena sorride ed entra con le sue scatole."
+            },
+            "says": {
+              "en": "Thank you, Tommaso! You saved my boxes!",
+              "it": "Grazie, Tommaso! Hai salvato le mie scatole!"
+            }
+          },
+          "animation": null,
+          "picture": {
+            "en": "Tommaso pulls the door open and holds it with his hand. Elena walks through the open door, carefully carrying the stack of boxes.",
+            "it": "Tommaso tira la porta e la tiene aperta con la mano. Elena passa dalla porta aperta, portando con attenzione la pila di scatole."
+          },
+          "picture_fallback": {
+            "en": "Tommaso opens the door and holds it for Elena. She walks through carefully with her boxes.",
+            "it": "Tommaso apre la porta e la tiene aperta per Elena. Lei passa con attenzione con le sue scatole."
+          },
+          "intro_fallback": {
+            "en": "Tommaso opens the door for Elena and says:",
+            "it": "Tommaso apre la porta a Elena e dice:"
+          }
+        }
+      ],
+      "correct": "C",
+      "hidden_meaning": {
+        "en": "Elena is asking for help: please open the door for me.",
+        "it": "Elena sta chiedendo aiuto: per favore, aprimi la porta."
+      },
+      "hint": {
+        "en": "Look at Elena's hands: they are full of boxes. Can she reach the handle by herself? Who is right next to her?",
+        "it": "Guarda le mani di Elena: sono piene di scatole. Riesce a raggiungere la maniglia da sola? Chi c'è proprio accanto a lei?"
+      },
+      "after_right_action": {
+        "en": "Tommaso opened the door and Elena carried her boxes inside.",
+        "it": "Tommaso ha aperto la porta ed Elena ha portato dentro le sue scatole."
+      },
+      "answer_words": {
+        "en": [
+          "opens the door",
+          "open the door",
+          "opening the door",
+          "hold the door",
+          "holds the door"
+        ],
+        "it": [
+          "apre la porta",
+          "aprire la porta",
+          "aprirle la porta",
+          "tiene la porta"
+        ]
+      },
+      "hints": {
+        "en": [
+          "Look at Elena's hands: they are full of boxes. What could a good friend do so she can get through the door?",
+          "Elena cannot use her hands to open the door. Who could help her, and what would they need to do?",
+          "Think about what Elena really needs right now. Which picture shows someone noticing her problem?"
+        ],
+        "it": [
+          "Guarda le mani di Elena: sono piene di scatole. Cosa potrebbe fare un buon amico perché lei possa passare dalla porta?",
+          "Elena non può usare le mani per aprire la porta. Chi potrebbe aiutarla, e cosa dovrebbe fare?",
+          "Pensa a cosa serve davvero a Elena adesso. Quale immagine mostra qualcuno che si accorge del suo problema?"
+        ]
+      },
+      "congratulation": {
+        "en": "Well done, you helped Elena! Her hands were full of boxes, and now the door is open so she can walk through.",
+        "it": "Bravissimo, hai aiutato Elena! Aveva le mani piene di scatole, e ora la porta è aperta e lei può passare."
+      }
+    }
+  ]
+}

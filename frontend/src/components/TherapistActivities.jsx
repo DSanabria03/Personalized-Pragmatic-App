@@ -1,166 +1,150 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { api } from '../api';
 import TherapistLayout from './TherapistLayout';
-import Icon from './Icons';
-import { INITIAL_ACTIVITIES, SUPPORT_OPTIONS } from '../data/mockData';
+import { CATEGORIES, localCategory } from '../data/activities';
+import { useLanguage } from '../utils/i18n';
+import { sceneName } from '../utils/therapist';
+import '../styles/TherapistActivities.css';
 
-export default function TherapistActivities({ onNavigate }) {
-  const [activities, setActivities] = useState(INITIAL_ACTIVITIES);
-  const [activityId, setActivityId] = useState('hidden');
-  const [exerciseId, setExerciseId] = useState('h1');
-  const [draft, setDraft] = useState(INITIAL_ACTIVITIES[0].exercises[0]);
-  const [dragIndex, setDragIndex] = useState(null);
-  const [showPreview, setShowPreview] = useState(false);
-  const [saved, setSaved] = useState(false);
+// The activities and their exercises (Figma 645:875). Only Hidden requests has exercises for now: the scenes of
+// "The secret message", read from the backend (GET /api/stories). The page is read-only: "Add exercise",
+// "Save changes", the drag handles and "Support" are shown as in the design but do nothing yet.
+// "Preview exercise" plays the story as a guest (nothing is saved) and comes back here.
 
-  const activity = activities.find((a) => a.id === activityId);
+const icon = (name) => `/resources/therapist/${name}.svg`;
 
-  const selectActivity = (id) => {
-    const act = activities.find((a) => a.id === id);
-    setActivityId(id);
-    setExerciseId(act.exercises[0]?.id || null);
-    setDraft(act.exercises[0] || null);
-    setShowPreview(false);
-  };
+const TEXT = {
+  en: {
+    eyebrow: 'YOUR PRACTICE', title: 'Activities', subtitle: 'Choose an activity and make the exercises your own.',
+    selected: 'Selected', add: 'Add exercise', exercises: 'Exercises', count: (n) => `${n} ${n === 1 ? 'exercise' : 'exercises'}`,
+    empty: 'No exercises in this activity yet.', drag: 'Drag the handles to change the order.',
+    personalize: 'Personalize exercise', support: 'Support: Guided', exerciseTitle: 'Exercise title',
+    situation: 'Situation & question', says: 'says', meaning: 'Expected meaning', preview: 'Preview exercise', save: 'Save changes',
+  },
+  it: {
+    eyebrow: 'IL TUO STUDIO', title: 'Attività', subtitle: 'Scegli un’attività e rendi tuoi gli esercizi.',
+    selected: 'Selezionata', add: 'Aggiungi esercizio', exercises: 'Esercizi', count: (n) => `${n} ${n === 1 ? 'esercizio' : 'esercizi'}`,
+    empty: 'Ancora nessun esercizio in questa attività.', drag: 'Trascina le maniglie per cambiare l’ordine.',
+    personalize: 'Personalizza l’esercizio', support: 'Supporto: Guidato', exerciseTitle: 'Titolo dell’esercizio',
+    situation: 'Situazione e domanda', says: 'dice', meaning: 'Significato atteso', preview: 'Anteprima esercizio', save: 'Salva modifiche',
+  },
+};
 
-  const selectExercise = (ex) => {
-    setExerciseId(ex.id);
-    setDraft(ex);
-    setShowPreview(false);
-  };
+export default function TherapistActivities({ session, onNavigate, onLogout, onPreview }) {
+  const lang = useLanguage();
+  const t = TEXT[lang];
+  const [stories, setStories] = useState(null);
+  const [error, setError] = useState('');
+  const [categoryId, setCategoryId] = useState(CATEGORIES[0].id);
+  const [selected, setSelected] = useState(0);
 
-  // Actualiza los ejercicios de la actividad seleccionada
-  const updateExercises = (fn) => {
-    setActivities((prev) => prev.map((a) => (a.id === activityId ? { ...a, exercises: fn(a.exercises) } : a)));
-  };
+  useEffect(() => {
+    api(`/api/stories?language=${lang}`)
+      .then((d) => setStories(d.stories))
+      .catch((e) => (e.status === 401 ? onLogout() : setError(e.message)));
+  }, [onLogout, lang]);
 
-  const handleSave = () => {
-    updateExercises((list) => list.map((ex) => (ex.id === draft.id ? draft : ex)));
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
-  };
+  const category = localCategory(CATEGORIES.find((c) => c.id === categoryId), lang);
+  const exercises = (stories || [])
+    .filter((s) => s.category === categoryId)
+    .flatMap((s) => s.exercises.map((e) => ({ ...e, storyId: s.id })));
+  const exercise = exercises[selected] || null;
 
-  const handleAdd = () => {
-    const newEx = {
-      id: `ex-${Date.now()}`, title: 'New exercise', subtitle: 'Write a short description', support: 'Guided',
-      situation: '', meaning: '',
-    };
-    updateExercises((list) => [...list, newEx]);
-    selectExercise(newEx);
-  };
-
-  // Arrastrar para reordenar
-  const handleDrop = (dropIndex) => {
-    if (dragIndex === null || dragIndex === dropIndex) return;
-    updateExercises((list) => {
-      const copy = [...list];
-      const [moved] = copy.splice(dragIndex, 1);
-      copy.splice(dropIndex, 0, moved);
-      return copy;
-    });
-    setDragIndex(null);
-  };
+  const choose = (id) => { setCategoryId(id); setSelected(0); };
 
   return (
-    <TherapistLayout active="activities" onNavigate={onNavigate}>
-      <div className="db-page-header">
-        <div>
-          <p className="db-eyebrow">Your practice</p>
-          <h1 className="db-title">Activities</h1>
-          <p className="db-subtitle">Choose an activity and make the exercises your own.</p>
-        </div>
-      </div>
+    <TherapistLayout active="activities" session={session} onNavigate={onNavigate} onLogout={onLogout}>
+      <div className="ta">
+        <header>
+          <p className="tl-eyebrow">{t.eyebrow}</p>
+          <h1 className="tl-title">{t.title}</h1>
+          <p className="tl-subtitle">{t.subtitle}</p>
+        </header>
 
-      <div className="db-activity-grid">
-        {activities.map((a) => {
-          const isSel = a.id === activityId;
-          return (
-            <button key={a.id} type="button" className={`db-activity-card ${isSel ? 'is-selected' : ''}`} onClick={() => selectActivity(a.id)}>
-              <div className="db-activity-card-top">
-                <Icon name={a.icon} size={20} />
-                {isSel ? <span className="db-selected-tag"><Icon name="check" size={12} /> Selected</span> : <Icon name="arrowUpRight" size={16} />}
-              </div>
-              <h3>{a.title}</h3>
-              <p>{a.desc}</p>
-            </button>
-          );
-        })}
-      </div>
+        {error && <p className="tl-error">{error}</p>}
 
-      <section className="db-card db-editor">
-        <div className="db-editor-header">
-          <div>
-            <h2 className="db-section-title db-section-title--lg">{activity.title}</h2>
-            <p className="db-small">{activity.tagline}</p>
-          </div>
-          <button type="button" className="db-btn-primary" onClick={handleAdd}><Icon name="plus" /> Add exercise</button>
+        <div className="ta-library">
+          {CATEGORIES.map((raw) => {
+            const c = localCategory(raw, lang);
+            const isSelected = c.id === categoryId;
+            return (
+              <button key={c.id} type="button" className="ta-category" aria-pressed={isSelected} onClick={() => choose(c.id)}>
+                <span className="ta-category-top">
+                  <img className="ta-category-icon" src={c.icon} alt="" />
+                  {isSelected
+                    ? <span className="ta-selected"><img src={icon('check')} alt="" />{t.selected}</span>
+                    : <img className="ta-open" src={icon('arrow-up-right')} alt="" />}
+                </span>
+                <span className="ta-category-title">{c.title}</span>
+                <span className="ta-category-text">{c.description}</span>
+              </button>
+            );
+          })}
         </div>
 
-        <div className="db-editor-body">
-          <div className="db-exercise-list">
-            <div className="db-progress-label"><strong>Exercises</strong><small>{activity.exercises.length} exercises</small></div>
-            {activity.exercises.map((ex, index) => {
-              const isSel = ex.id === exerciseId;
-              return (
-                <div
-                  key={ex.id}
-                  className={`db-exercise-item ${isSel ? 'is-selected' : ''}`}
-                  draggable
-                  onDragStart={() => setDragIndex(index)}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={() => handleDrop(index)}
-                  onClick={() => selectExercise(ex)}
-                >
-                  <Icon name="grip" size={16} className="db-grip" />
-                  <div><strong>{ex.title}</strong><small>{ex.subtitle}</small></div>
-                  <Icon name={isSel ? 'pencil' : 'chevronRight'} size={16} />
-                </div>
-              );
-            })}
-            <p className="db-small">Drag the handles to change the order.</p>
-          </div>
-
-          {draft ? (
-            <div className="db-exercise-form">
-              <div className="db-progress-label">
-                <strong>Personalize exercise</strong>
-                <select className="db-select db-select--inline" value={draft.support} onChange={(e) => setDraft({ ...draft, support: e.target.value })}>
-                  {SUPPORT_OPTIONS.map((s) => <option key={s} value={s}>Support: {s}</option>)}
-                </select>
-              </div>
-
-              <label className="db-field">Exercise title
-                <input className="db-input" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-              </label>
-              <label className="db-field">Situation & question
-                <textarea className="db-input" rows={3} value={draft.situation} onChange={(e) => setDraft({ ...draft, situation: e.target.value })} />
-              </label>
-              <label className="db-field">Expected meaning
-                <input className="db-input" value={draft.meaning} onChange={(e) => setDraft({ ...draft, meaning: e.target.value })} />
-              </label>
-
-              {showPreview && (
-                <div className="db-preview">
-                  <p className="db-eyebrow">What the child will see</p>
-                  <p className="db-preview-text">{draft.situation || 'Write a situation first.'}</p>
-                </div>
-              )}
-
-              <div className="db-form-actions">
-                <button type="button" className="db-link" onClick={() => setShowPreview((v) => !v)}>
-                  <Icon name="play" size={14} /> {showPreview ? 'Hide preview' : 'Preview exercise'}
-                </button>
-                <button type="button" className="db-btn-primary" onClick={handleSave}>
-                  {saved ? <><Icon name="check" /> Saved</> : 'Save changes'}
-                </button>
-              </div>
+        <section className="ta-workspace" aria-label={category.title}>
+          <div className="ta-heading">
+            <div>
+              <h2 className="tl-heading">{category.title}</h2>
+              <p className="ta-tagline">{category.tagline || category.description}</p>
             </div>
-          ) : (
-            <div className="db-exercise-form db-empty">No exercises yet. Add one to start.</div>
-          )}
-        </div>
-      </section>
+            <span className="ta-pink"><img src={icon('plus')} alt="" />{t.add}</span>
+          </div>
 
-      <p className="db-footnote">Illustrative exercises · Adapt the language and support to each child’s needs.</p>
+          <div className="ta-body">
+            <div className="ta-list">
+              <p className="ta-list-head">
+                <span>{t.exercises}</span>
+                <span>{t.count(exercises.length)}</span>
+              </p>
+              {stories && exercises.length === 0 && <p className="ta-empty">{t.empty}</p>}
+              {exercises.map((e, i) => (
+                <button key={`${e.storyId}-${e.id}`} type="button" className="ta-exercise" aria-pressed={i === selected}
+                  onClick={() => setSelected(i)}>
+                  <img src={icon('grip-vertical')} alt="" />
+                  <span className="ta-exercise-text">
+                    <span className="ta-exercise-title">{sceneName(e.id)}</span>
+                    <span className="ta-exercise-sub">{e.speaker}: “{e.quote}”</span>
+                  </span>
+                  <img src={icon(i === selected ? 'pencil' : 'chevron-right')} alt="" />
+                </button>
+              ))}
+              {exercises.length > 0 && <p className="ta-hint">{t.drag}</p>}
+            </div>
+
+            <div className="ta-editor">
+              <div className="ta-editor-head">
+                <p className="ta-editor-title">{t.personalize}</p>
+                <span className="ta-support">{t.support}<img src={icon('chevron-down-15')} alt="" /></span>
+              </div>
+              {exercise ? (
+                <>
+                  <Field label={t.exerciseTitle}>{sceneName(exercise.id)}</Field>
+                  <Field label={t.situation} tall>
+                    {exercise.situation} {exercise.speaker} {t.says}, “{exercise.quote}”<br />{exercise.question}
+                  </Field>
+                  <Field label={t.meaning}>{exercise.hidden_meaning}</Field>
+                  <div className="ta-actions">
+                    <button type="button" className="ta-preview" onClick={() => onPreview(exercise.storyId)}>
+                      <img src={icon('play')} alt="" />{t.preview}
+                    </button>
+                    <span className="ta-pink">{t.save}</span>
+                  </div>
+                </>
+              ) : null}
+            </div>
+          </div>
+        </section>
+      </div>
     </TherapistLayout>
+  );
+}
+
+function Field({ label, tall = false, children }) {
+  return (
+    <div className="ta-field">
+      <p className="ta-field-label">{label}</p>
+      <p className={`ta-field-box${tall ? ' is-tall' : ''}`}>{children}</p>
+    </div>
   );
 }

@@ -57,6 +57,8 @@ def _therapist_public(row) -> dict:
 
 def _child_public(row) -> dict:
     return {"id": row["id"], "name": row["name"], "age": row["age"], "code": row["code"],
+            "nickname": row["nickname"] or "", "pip": row["pip"] or "",
+            "support_level": row["support_level"] or "Guided", "weekly_goal": row["weekly_goal"] or 3,
             "therapist_id": row["therapist_id"], "created_at": row["created_at"]}
 
 
@@ -102,12 +104,13 @@ def _normalize_code(code: str) -> str:
 
 
 def _new_child_code(con) -> str:
-    """PIP + 3 digits (like PIP742). If those run out, 4 digits."""
-    for digits in (3, 3, 3, 3, 3, 4, 4, 4, 4, 5):
-        code = CODE_PREFIX + "".join(secrets.choice("0123456789") for _ in range(digits))
-        if not con.execute("SELECT 1 FROM children WHERE code = ?", (code,)).fetchone():
-            return code
-    raise AccountError("Could not create a new code, please try again.", 500)
+    """A free code, always PIP + 3 digits (like PIP742): 6 characters, the 6 boxes of the child login.
+    That makes 1000 codes for the whole app; when they are all taken, no new code can be made."""
+    taken = {row["code"] for row in con.execute("SELECT code FROM children")}
+    free = [code for code in (f"{CODE_PREFIX}{n:03d}" for n in range(1000)) if code not in taken]
+    if not free:
+        raise AccountError("All 1000 login codes are in use, so a new one can't be created.", 409)
+    return secrets.choice(free)
 
 
 def create_child(therapist_id: int, name: str, age: str = "", parent_email: str = ""):
@@ -140,6 +143,44 @@ def login_child(code: str):
         if not row:
             raise AccountError("We couldn't find this code. Ask your therapist or your grown-up for help.", 401)
         return {"token": _new_token(con, "child", row["id"]), "role": "child", "child": _child_public(row)}
+
+
+# The Pips a child can choose. Same ids as frontend/src/data/pips.js (the pictures live in the frontend).
+PIP_IDS = ("milo", "bob", "henry", "thomas")
+
+
+def update_child_profile(child_id: int, nickname: str, pip: str = ""):
+    """What the child chose in "Choose your Pip". pip = '' means none chosen (the app then shows Pip's face)."""
+    nickname = (nickname or "").strip()[:40]
+    if not nickname:
+        raise AccountError("Please tell Pip what to call you.")
+    pip = (pip or "").strip().lower()
+    if pip and pip not in PIP_IDS:
+        raise AccountError("This Pip doesn't exist.")
+    with db() as con:
+        con.execute("UPDATE children SET nickname = ?, pip = ? WHERE id = ?", (nickname, pip, child_id))
+        return _child_public(con.execute("SELECT * FROM children WHERE id = ?", (child_id,)).fetchone())
+
+
+# What the therapist sets for each child in "Edit profile" (the child's page of the dashboard).
+SUPPORT_LEVELS = ("Guided", "Supported", "Independent")
+
+
+def update_child_plan(therapist_id: int, child_id: int, support_level: str | None = None,
+                      weekly_goal: int | None = None):
+    """Support level and/or weekly goal (practice days a week) of one of the therapist's children.
+    None keeps the current value."""
+    if support_level is not None and support_level not in SUPPORT_LEVELS:
+        raise AccountError(f"The support level must be one of: {', '.join(SUPPORT_LEVELS)}.")
+    if weekly_goal is not None and (not isinstance(weekly_goal, int) or not 1 <= weekly_goal <= 7):
+        raise AccountError("The weekly goal must be between 1 and 7 days.")
+    with db() as con:
+        child = _own_child(con, therapist_id, child_id)
+        support_level = support_level if support_level is not None else child["support_level"]
+        weekly_goal = weekly_goal if weekly_goal is not None else child["weekly_goal"]
+        con.execute("UPDATE children SET support_level = ?, weekly_goal = ? WHERE id = ?",
+                    (support_level, weekly_goal, child_id))
+        return _child_public(con.execute("SELECT * FROM children WHERE id = ?", (child_id,)).fetchone())
 
 
 def child_therapist(child_id: int) -> dict:

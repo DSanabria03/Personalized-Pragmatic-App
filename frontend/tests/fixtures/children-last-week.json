@@ -1,0 +1,44 @@
+{
+ "therapist": {
+  "id": 1,
+  "full_name": "Dr. Emma",
+  "display_name": "Dr. Emma",
+  "role": "Speech and language therapist",
+  "practice": "Little Steps Therapy",
+  "email": "emma@example.com"
+ },
+ "week_start": "2026-11-16",
+ "this_week_start": "2026-11-23",
+ "children_registered": 1,
+ "children_active_week": 1,
+ "activities_week": 2,
+ "practice_minutes_week": 30,
+ "activities_per_day": [
+  0,
+  1,
+  0,
+  1,
+  0,
+  0,
+  0
+ ],
+ "children": [
+  {
+   "id": 1,
+   "name": "Dan",
+   "age": "8",
+   "code": "PIP001",
+   "pip": "",
+   "support_level": "Guided",
+   "weekly_goal": 3,
+   "stories_completed": 4,
+   "activities_week": 2,
+   "practice_days_week": 2,
+   "secret_messages": 12,
+   "first_try_rate": 67,
+   "level": 2,
+   "practice_minutes": 57,
+   "last_active": "2026-11-24 10:00:00"
+  }
+ ]
+}
