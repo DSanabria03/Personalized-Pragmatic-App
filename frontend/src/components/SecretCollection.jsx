@@ -59,7 +59,7 @@ export default function SecretCollection({ settings, onNavigate }) {
   // How many cards each kind has: the planned number, or more if more stories already exist.
   const slots = CATEGORIES.map((c) => {
     const found = secrets.filter((s) => s.category === c.id);
-    const exist = (playable[c.id] || []).length;
+    const exist = playable[c.id] || 0; // the backend sends how many scenes of this kind exist (a number)
     const total = Math.max(c.planned, exist, found.length);
     return { ...c, found, total, exist };
   });

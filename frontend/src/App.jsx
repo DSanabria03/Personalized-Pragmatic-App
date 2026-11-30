@@ -62,7 +62,7 @@ export default function App() {
   const [session, setSession] = useState(loadSession); // { token, role: 'child' | 'therapist', name, practice }
   const [settings, setSettings] = useState(loadSettings); // { language, voice, grownUpPause, reduceMotion }
   const [screen, setScreen] = useState(() => startScreen(loadSession()));
-  const [previous, setPrevious] = useState('home'); // the screen Settings was opened from: "Save and play" goes back there
+  const [previous, setPrevious] = useState('home'); // the screen Settings was opened from: "Save" goes back there
   const [newChild, setNewChild] = useState(null); // the child just added (for the code screen)
   const [lastResult, setLastResult] = useState(null); // results of the story just played
   const [dashboardChild, setDashboardChild] = useState(null); // the child the therapist's child page shows (none = the first one)

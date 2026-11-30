@@ -4,7 +4,7 @@ import KidHeader from './KidHeader';
 import '../styles/Kid.css';
 
 // Settings (Figma "Child · Settings · New design"). Four groups: language and sound, calm and focus,
-// seeing and reading, for grown-ups. Changes are tried out here and kept with "Save and play".
+// seeing and reading, for grown-ups. Changes are tried out here and kept with "Save" (back to the page Settings was opened from).
 // With "Grown-up lock" on, a child first holds the lock button for 3 seconds (so nothing changes by accident);
 // a logged-in therapist never needs to.
 const TEXT = {
@@ -31,7 +31,7 @@ const TEXT = {
     pause: 'Pause for the grown-up', pauseSub: 'After the first try, the game waits so you can talk about it together.',
     lock: 'Grown-up lock', lockSub: 'Hold the button for 3 seconds to change settings, so nothing changes by accident.',
     locked: 'Settings are locked', hold: 'Hold for 3 seconds to change', unlocked: 'Unlocked',
-    reset: 'Back to default', save: 'Save and play',
+    reset: 'Back to default', save: 'Save',
     playingAs: (n) => `Playing as ${n}`, therapist: (n) => `Logged in as ${n}`, logout: 'Log out',
     on: 'On', offWord: 'Off',
   },
@@ -58,7 +58,7 @@ const TEXT = {
     pause: "Pausa per l'adulto", pauseSub: 'Dopo il primo tentativo, il gioco aspetta così potete parlarne insieme.',
     lock: 'Blocco per adulti', lockSub: 'Tieni premuto il pulsante per 3 secondi per cambiare le impostazioni, così niente cambia per sbaglio.',
     locked: 'Le impostazioni sono bloccate', hold: 'Tieni premuto 3 secondi per cambiare', unlocked: 'Sbloccato',
-    reset: 'Valori iniziali', save: 'Salva e gioca',
+    reset: 'Valori iniziali', save: 'Salva',
     playingAs: (n) => `Giochi come ${n}`, therapist: (n) => `Accesso come ${n}`, logout: 'Esci',
     on: 'Sì', offWord: 'No',
   },
