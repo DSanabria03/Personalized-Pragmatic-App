@@ -12,19 +12,17 @@ import SecretCollection from './components/SecretCollection';
 import Settings, { previewClass } from './components/Settings';
 import StoryEnd from './components/StoryEnd';
 import StoryPicker from './components/StoryPicker';
-import StoryWelcome from './components/StoryWelcome';
 import TherapistActivities from './components/TherapistActivities';
 import TherapistChild from './components/TherapistChild';
 import TherapistChildren from './components/TherapistChildren';
 import TherapistDashboard from './components/TherapistDashboard';
 import TherapistLogin from './components/Login';
 import TherapistRegister from './components/TherapistRegister';
-import { getPip } from './data/pips';
 import { PLAYABLE } from './data/stories';
 import { LanguageContext, toLanguage } from './utils/i18n';
 
-// The child's way through a story: Play -> "Let's play" (StoryPicker, all stories) -> welcome (Pip says hello,
-// StoryWelcome) -> the story (SceneExercise) -> the end (StoryEnd). Stories that can be played are the ones with
+// The child's way through a story: Play -> "Let's play" (StoryPicker, all stories) -> the story (SceneExercise)
+// -> the end (StoryEnd). Stories that can be played are the ones with
 // "ready: true" in data/stories.js. The therapist's "Preview exercise" opens the first one directly.
 const FIRST_STORY = PLAYABLE[0].id;
 
@@ -64,7 +62,7 @@ export default function App() {
   const [session, setSession] = useState(loadSession); // { token, role: 'child' | 'therapist', name, practice }
   const [settings, setSettings] = useState(loadSettings); // { language, voice, grownUpPause, reduceMotion }
   const [screen, setScreen] = useState(() => startScreen(loadSession()));
-  const [previous, setPrevious] = useState('home'); // the screen Settings was opened from: "Save and play" goes back there
+  const [previous, setPrevious] = useState('home'); // the screen Settings was opened from: "Save" goes back there
   const [newChild, setNewChild] = useState(null); // the child just added (for the code screen)
   const [lastResult, setLastResult] = useState(null); // results of the story just played
   const [dashboardChild, setDashboardChild] = useState(null); // the child the therapist's child page shows (none = the first one)
@@ -125,7 +123,7 @@ export default function App() {
   };
 
   // Break reminder: after 10 or 20 minutes on the child's pages Pip suggests a little break.
-  const kidScreens = ['child-home', 'play', 'welcome', 'story', 'story-done', 'collection'];
+  const kidScreens = ['child-home', 'play', 'story', 'story-done', 'collection'];
   const onKidScreen = kidScreens.includes(screen);
   useEffect(() => {
     if (settings.breakReminder === 'off' || !onKidScreen || breakDue) return undefined;
@@ -136,7 +134,8 @@ export default function App() {
   const openStory = (id) => {
     setStoryId(id);
     setStoryBack(null);
-    go('welcome');
+    setStoryKey((k) => k + 1);
+    go('story');
   };
 
   const onNavigate = (action) => {
@@ -222,16 +221,6 @@ export default function App() {
           onSave={(next) => { updateSettings(next); go(previous); }} />
       )}
       {shown === 'play' && <StoryPicker language={settings.language} onNavigate={onNavigate} onPick={openStory} />}
-      {shown === 'welcome' && (
-        <StoryWelcome
-          storyId={storyId}
-          settings={settings}
-          pipName="Pip"
-          pipImage={getPip(session && session.pip)?.img}
-          onNavigate={onNavigate}
-          onStart={() => { setStoryKey((k) => k + 1); go('story'); }}
-        />
-      )}
       {shown === 'story' && (
         // All settings come from Settings and can't change during the story.
         <SceneExercise

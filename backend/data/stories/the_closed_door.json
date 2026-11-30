@@ -73,12 +73,12 @@
           },
           "animation": null,
           "picture": {
-            "en": "Tommaso stands next to Elena and taps his big pencil on his hand. Elena wobbles in front of the closed door, trying to keep the stack of boxes, the ball and the triangle from falling. Nobody opens the door.",
-            "it": "Tommaso è in piedi accanto a Elena e batte la sua grande matita sulla mano. Elena traballa davanti alla porta chiusa e cerca di non far cadere la pila di scatole, la palla e il triangolo. Nessuno apre la porta."
+            "en": "Tommaso has stopped drawing. He stands next to Elena with his big pencil in his hand and looks up at her tall, wobbly stack of boxes. He only tells her to be careful. Elena wobbles in front of the closed door, trying to keep the boxes, the ball and the triangle from falling. Nobody opens the door.",
+            "it": "Tommaso ha smesso di disegnare. È in piedi accanto a Elena con la sua grande matita in mano e guarda la sua pila di scatole, alta e traballante. Le dice solo di stare attenta. Elena traballa davanti alla porta chiusa e cerca di non far cadere le scatole, la palla e il triangolo. Nessuno apre la porta."
           },
           "picture_fallback": {
-            "en": "Tommaso stands next to Elena and taps his pencil on his hand. Elena wobbles with her boxes, and the door stays closed.",
-            "it": "Tommaso è in piedi accanto a Elena e batte la matita sulla mano. Elena traballa con le sue scatole e la porta resta chiusa."
+            "en": "Tommaso stands up and looks at Elena's wobbly stack of boxes. Elena wobbles in front of the door, and the door stays closed.",
+            "it": "Tommaso si alza e guarda la pila di scatole che traballa. Elena traballa davanti alla porta, e la porta resta chiusa."
           },
           "intro_fallback": {
             "en": "Tommaso looks at the wobbly stack and says:",

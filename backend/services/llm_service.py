@@ -565,6 +565,10 @@ def answer_phrases(scene) -> list[str]:
     return _answer_words(scene)
 
 
+# "Tommaso helps Elena" in a picture where nobody helps her tells the child something false
+HELP_WORDS = {"en": ["help"], "it": ["aiut"]}
+
+
 def describe_picture(lang, scene, facts, fallback, forbidden=()):
     """The actor's face in the question bar describes one picture, from the outside (third person)."""
     names = " and ".join(n for n in (scene["speaker"], scene.get("actor")) if n)
@@ -573,7 +577,8 @@ def describe_picture(lang, scene, facts, fallback, forbidden=()):
               f"never use I, me or we. Use simple {LANGUAGES[lang]} and the present tense. {NO_MARKS} "
               f"Never say whether a picture is right or wrong.\n{JSON_ANSWER}")
     text = (f"Picture: {facts}\n\nDescribe what happens in this picture in exactly 2 short sentences, "
-            "at most 30 words in total.")
+            "at most 30 words in total. Only say what the picture says: do not add actions, feelings or reasons "
+            "that are not in it.")
     first_person = re.compile(r"\b(I|me|we|us|io|noi)\b")
     return _chat(_messages(system, text, lang), fallback, 2, VERDICT_WORDS + list(forbidden),
                  extra_check=lambda s: "speaks in first person" if first_person.search(s) else None)
@@ -583,11 +588,13 @@ def card_intro(lang, scene, facts, fallback):
     """Narrator, at the top of the chosen picture: one short sentence that ends with "says:"."""
     actor = scene.get("actor") or scene["speaker"]
     ending = "e dice:" if lang == "it" else "and says:"
-    example = ("Leo appoggia il fumetto, guarda lo scaffale e dice:" if lang == "it"
-               else "Leo puts down his comic, looks at the shelf and says:")
-    text = (f"Picture: {facts}\n\nWrite ONE very short sentence (5 to 9 words) that says what {actor} does in the "
-            f"picture and ends with \"{ending}\". Do not write what {actor} says. "
-            f"Example from another story: {example}")
+    # the example has nothing to put down: "Leo puts down his comic" became "Tommaso puts down his pencil" in
+    # pictures where he keeps drawing
+    example = ("Leo guarda in alto verso lo scaffale e dice:" if lang == "it"
+               else "Leo looks up at the high shelf and says:")
+    text = (f"Picture: {facts}\n\nWrite ONE very short sentence (5 to 9 words) that says what {actor} does "
+            f"in the picture, exactly as the picture says it, and ends with \"{ending}\". Do not write what "
+            f"{actor} says. Example from another story: {example}")
 
     def ends_with_says(speech):
         if not speech.endswith(f" {ending}"):   # "Tommaso taps his pencil says:" is not a sentence

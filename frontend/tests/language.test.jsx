@@ -26,16 +26,13 @@ describe('the language of the whole app', () => {
     await click(byText(page, '.page-nav button', 'Settings'));
     await chooseLanguage(page, 'Italiano');
 
-    expect(textOf(page.querySelector('.picker-title'))).toBe('Giochiamoinsieme');      // "Save and play" opens Let's play
+    expect(textOf(page)).toContain('ESPLORATORE!');         // "Save" goes back to the page it was opened from (Home)
     expect(document.documentElement.lang).toBe('it');
-    await click(page.querySelector('.page-logo'));
-    expect(textOf(page)).toContain('ESPLORATORE!');                                       // Home is in Italian too
     expect(byText(page, '.page-nav button', 'Impostazioni')).toBeTruthy();
     expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)).language).toBe('it');
 
     await click(byText(page, '.page-nav button', 'Impostazioni'));
     await chooseLanguage(page, 'English');
-    await click(page.querySelector('.page-logo'));
     expect(textOf(page)).toContain('EXPLORER!');
     expect(document.documentElement.lang).toBe('en');
   });

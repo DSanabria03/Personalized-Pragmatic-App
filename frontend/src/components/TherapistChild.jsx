@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import TherapistLayout from './TherapistLayout';
-import { badgeIcon } from './Progress';
+import { badgeIcon } from '../utils/badges';
 import { SUPPORT_LABELS, SUPPORT_LEVELS, SUPPORT_PHRASES, WEEKLY_GOALS, currentFocus, getCategory } from '../data/activities';
 import { useLanguage } from '../utils/i18n';
 import {

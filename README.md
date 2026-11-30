@@ -269,23 +269,21 @@ The story is `backend/data/stories/the_closed_door.json` (`"mode": "observer"`).
 
 ### The child's pages in the new design (Figma "Child · … · New design")
 
-The old child screens (old child home, old settings, StoryPlay, StoryDone and the footer) are gone. A child now goes:
-**home → Play → "Let's play" → welcome → the story → the end**, and can open **My secret messages** and **Settings**.
+The old child screens (old child home, old settings, StoryPlay, StoryDone, the welcome screen and the footer) are gone.
+A child now goes: **home → Play → "Let's play" → the story → the end**, and can open **My secret messages** and **Settings**.
 
 | Screen | File | Figma frame |
 |---|---|---|
 | Child home with progress, journal, badges, games at home | `components/ChildHome.jsx` | Child · Home with progress |
 | Let's play (all stories, only *The closed door* is ready) | `components/StoryPicker.jsx`, `data/stories.js` | MacBook Pro 14" - 42 |
-| Welcome: Pip says hello and thanks the child (LLM) | `components/StoryWelcome.jsx` | – |
 | The story (animated, Tommaso describes the pictures, review the answer) | `components/SceneExercise.jsx` | 749:1454 |
 | End of the story | `components/StoryEnd.jsx` | – |
 | My secret messages | `components/SecretCollection.jsx` | Child · Secret message collection |
 | Settings | `components/Settings.jsx` | Child · Settings |
 
-- **Welcome (LLM):** `POST /api/stories/{id}/welcome` → `llm_service.welcome()`. Pip greets the child by name and thanks them
-  for being there, without telling the story. Prepared sentence if Ollama is off. The story's first narration no longer
-  says hello again.
-- **Reading aloud** is shared in `utils/speech.js` (backend voice or browser voice, slow speed, which word is being read).
+- **Welcome (LLM):** `POST /api/stories/{id}/welcome` → `llm_service.welcome()` still exists in the backend, but no screen
+  uses it since the welcome screen was removed.
+- **Reading aloud** is in `utils/speech.js` (`playVoice`: backend voice or browser voice, slow speed, which word is being read).
 - **Secret messages found** come with `GET /api/me/progress` (`secrets`, `secrets_total`).
 - **Settings** (saved in the browser): language, voice, voice speed, highlight words, sound effects, reduce motion, calm mode,
   break reminder, text size, easy-to-read font, high contrast, colour-blind friendly, pause for the grown-up, grown-up lock
