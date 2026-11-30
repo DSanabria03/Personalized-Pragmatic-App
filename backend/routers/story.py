@@ -459,7 +459,10 @@ def describe(story_id: str, req: DescribeRequest):
     lang, scene, option = picture_of(story_id, PictureRequest(**req.model_dump()))
     facts = option["picture"] or option["preview"] or option["text"]
     fallback = option["picture_fallback"] or option["preview"] or option["text"]
-    return {"option_id": option["id"], "description": llm_service.describe_picture(lang, scene, facts, fallback)}
+    # nobody helps in the pictures that don't fit: the description must not say so
+    forbidden = [] if option["id"] == scene["correct"] else llm_service.HELP_WORDS[lang]
+    return {"option_id": option["id"],
+            "description": llm_service.describe_picture(lang, scene, facts, fallback, forbidden=forbidden)}
 
 
 @router.post("/{story_id}/intro")
@@ -470,7 +473,8 @@ def intro(story_id: str, req: PictureRequest):
     facts = option["picture"] or option["text"]
     actor = scene["actor"] or scene["speaker"]
     fallback = option["intro_fallback"] or (f"{actor} dice:" if lang == "it" else f"{actor} says:")
-    return {"option_id": option["id"], "intro": llm_service.card_intro(lang, scene, facts, fallback),
+    return {"option_id": option["id"],
+            "intro": llm_service.card_intro(lang, scene, facts, fallback),
             "name": actor, "says": option["actor_says"]}
 
 
